@@ -12,6 +12,7 @@ import React, {
 import TopBar from "../components/TopBar";
 import Button from "../components/Button";
 
+const Fichas = lazy(() => import("../pages/Fichas"));
 const Evento = lazy(() => import("../pages/Evento"));
 const Produtos = lazy(() => import("../pages/Produtos"));
 const Venda = lazy(() => import("../pages/Venda"));
@@ -23,7 +24,7 @@ import { LS_KEYS } from "../storage/keys";
 import { loadJSON, saveJSON } from "../storage/storage";
 import { ensureMigrations } from "../storage/migrate";
 import { resumoFinanceiroPorEvento } from "../domain/pos";
-import { getAllowedTabs, getFlowState } from "../domain/eventoFlow";
+import { getAllowedTabs, getFlowState, getEncerradoMeta } from "../domain/eventoFlow";
 
 export default function App() {
   useEffect(() => {
@@ -40,6 +41,7 @@ export default function App() {
     return "evento";
   }
 
+  const [fichas, setFichas] = useState(false);
   const [tab, setTab] = useState("evento");
   const [tabNotice, setTabNotice] = useState("");
   const [etapaAtual, setEtapaAtual] = useState("evento");
@@ -76,7 +78,7 @@ export default function App() {
   });
 
   const [produtos, setProdutos] = useState(() =>
-    loadJSON(LS_KEYS.produtos, [])
+    loadJSON(LS_KEYS.produtos, evento?.produtos || [])
   );
 
   const [vendas, setVendas] = useState(() =>
@@ -112,16 +114,6 @@ export default function App() {
   useEffect(() => saveJSON(LS_KEYS.vendas, vendas), [vendas]);
   useEffect(() => saveJSON(LS_KEYS.caixa, caixa), [caixa]);
   useEffect(() => saveJSON(LS_KEYS.ajustes, ajustes), [ajustes]);
-  useEffect(() => {
-    setEvento((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        produtos: Array.isArray(produtos) ? produtos : [],
-      };
-    });
-  }, [produtos]);
-
   const vendasEvento = useMemo(() => {
     const nomeEv = (evento?.nome || "").trim();
     const eventoId = evento?.id ?? null;
@@ -138,13 +130,13 @@ export default function App() {
     return resumoFinanceiroPorEvento(vendasEvento);
   }, [vendasEvento]);
 
-  const hasEventoAberto = Boolean((evento?.nome || "").trim());
-  const caixaAberto = Boolean(evento?.caixaAberto || caixa?.abertura != null);
-  const readOnlyWizard = caixaAberto || vendasEvento.length > 0;
-  const flowState = useMemo(
-    () => getFlowState({ evento, produtos, caixa, vendas }),
-    [evento, produtos, caixa, vendas]
-  );
+  const archive = useMemo(() => getEncerradoMeta(evento?.nome), [evento?.nome]);
+  const flowState = useMemo(() => getFlowState({ evento, produtos, caixa, archive }), [evento, produtos, caixa, archive]);
+  const hasEventoAberto = flowState !== "SEM_EVENTO" && flowState !== "ENCERRADO";
+  const caixaAberto = flowState === "CAIXA_ABERTO";
+  const readOnlyWizard = caixaAberto;
+  const eventoTela = useMemo(() => hasEventoAberto ? { ...evento, produtos, caixaAberto } : null,
+    [evento, produtos, caixaAberto, hasEventoAberto]);
   const allowedTabs = useMemo(
     () => getAllowedTabs(flowState, evento, hasEventoAberto),
     [flowState, evento, hasEventoAberto]
@@ -152,18 +144,13 @@ export default function App() {
   const lastFlowStateRef = useRef(flowState);
 
   useEffect(() => {
-    if (!hasEventoAberto) return;
-    if (evento?.caixaAberto) return;
-    if (vendasEvento.length === 0 && caixa?.abertura == null) return;
-    setEvento((prev) =>
-      prev
-        ? {
-            ...prev,
-            caixaAberto: true,
-          }
-        : prev
-    );
-  }, [evento?.caixaAberto, hasEventoAberto, vendasEvento.length, caixa?.abertura]);
+    if (flowState === "ENCERRADO") {
+      setEvento(null);
+      setCaixa({ abertura:null, abertoEm:null, movimentos:[] });
+      setProdutos([]);
+      setTab("evento");
+    }
+  }, [flowState]);
 
   useEffect(() => {
     if (lastFlowStateRef.current === flowState) return;
@@ -235,6 +222,11 @@ export default function App() {
     const nm = String(nome || "").trim();
     if (!nm) return alert("Informe o nome do evento.");
 
+    if (hasEventoAberto) { alert("Finalize o evento em andamento primeiro."); return false; }
+    if (loadJSON(LS_KEYS.eventosMeta, []).some(e => e.nome?.trim() === nm) || vendas.some(v => v.eventoNome?.trim() === nm)) {
+      alert("Já existe um evento com esse nome. Acrescente a data ou escolha outro nome.");
+      return false;
+    }
     const abertoEm = new Date().toISOString();
     const modo = options?.modo || "local";
     const rede = options?.rede || null;
@@ -251,7 +243,7 @@ export default function App() {
       ajustesConfirmados: false,
       caixaAberto: false,
     });
-    setProdutos([]);
+    setProdutos(options.produtos || []);
     setCaixa({
       abertura: null,
       abertoEm: null,
@@ -261,6 +253,7 @@ export default function App() {
     // ao abrir, vai para PRODUTOS
     setEtapaHistorico([]);
     goToTab("produtos");
+    return true;
   }
 
   async function encerrarEventoAtual(nextTab = "evento") {
@@ -320,12 +313,14 @@ export default function App() {
   }, [podeVoltar]);
 
 
+  if (fichas) return <Suspense fallback={loadingFallback}><Fichas voltar={() => setFichas(false)} /></Suspense>;
+
   return (
     <div style={{ minHeight: "100vh", background: "#f5f6f8" }}>
       <TopBar
         tab={tab}
         onTabClick={handleTabClick}
-        evento={evento}
+        evento={eventoTela}
         resumo={resumoEvento}
         allowedTabs={allowedTabs}
         notice={tabNotice}
@@ -342,9 +337,12 @@ export default function App() {
         )}
         {tab === "evento" && (
           <Suspense fallback={loadingFallback}>
+            <>
+            <Button onClick={() => setFichas(true)}>Fichas de almoço dos sócios</Button>
             <Evento
-              evento={evento}
+              evento={eventoTela}
               abrirEvento={abrirEvento}
+              onEncerrarSemCaixa={finalizarCaixaEvento}
               vendas={vendas}
               caixa={caixa}
               flowState={flowState}
@@ -356,7 +354,7 @@ export default function App() {
               ajustes={ajustes}
               setAjustes={setAjustes}
               setTab={goToTab}
-            />
+            /></>
           </Suspense>
         )}
 
@@ -366,8 +364,8 @@ export default function App() {
               produtos={produtos}
               setProdutos={setProdutos}
               setTab={goToTab}
-              readOnly={false}
-              senhaObrigatoria={caixaAberto}
+              readOnly={!hasEventoAberto}
+              senhaObrigatoria={hasEventoAberto}
               vendasEvento={vendasEvento}
               itensFinalizados={Boolean(evento?.itensFinalizados)}
               onSalvarOfertaDoEvento={(novosProdutos) =>
@@ -376,11 +374,11 @@ export default function App() {
                   produtos: Array.isArray(novosProdutos) ? novosProdutos : [],
                   itensFinalizados: true,
                   produtosConfirmados: true,
-                  ajustesConfirmados: false,
+                  ajustesConfirmados: caixaAberto || prev?.ajustesConfirmados,
                 }))
               }
               onFinalizarItens={() => {
-                goToTab("ajustes");
+                goToTab(caixaAberto ? "venda" : "ajustes");
               }}
             />
           </Suspense>
@@ -389,7 +387,7 @@ export default function App() {
         {tab === "venda" && (
           <Suspense fallback={loadingFallback}>
             <Venda
-              evento={evento}
+              evento={eventoTela}
               produtos={produtos}
               vendas={vendas}
               setVendas={setVendas}
@@ -402,7 +400,7 @@ export default function App() {
         {tab === "caixa" && (
           <Suspense fallback={loadingFallback}>
             <Caixa
-              evento={evento}
+              evento={eventoTela}
               caixa={caixa}
               setCaixa={setCaixa}
               resumoEvento={resumoEvento}
@@ -428,7 +426,7 @@ export default function App() {
         {tab === "relatorio" && (
           <Suspense fallback={loadingFallback}>
             <Relatorio
-              evento={evento}
+              evento={eventoTela}
               vendas={vendas}
               produtos={produtos}
               caixa={caixa}

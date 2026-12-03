@@ -117,6 +117,26 @@ public class SunmiWoyouPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void printMealPair(PluginCall call) {
+        String text = call.getString("text");
+        if (text == null || text.length() > 2500 || bridge == null) {
+            call.reject("Confira a conexão e os dados das fichas.");
+            return;
+        }
+        try {
+            bridge.printMealPair(text, new woyou.aidlservice.jiuiv5.ICallback.Stub() {
+                public void onRunResult(boolean ok) {}
+                public void onReturnString(String value) {}
+                public void onRaiseException(int code, String msg) { call.reject("Falha na impressão: " + msg); }
+                public void onPrintResult(int code, String msg) {
+                    if (code == 0) call.resolve(createOk("Duas fichas impressas"));
+                    else call.reject("Confira o papel: " + code + " " + msg);
+                }
+            });
+        } catch (Exception error) { call.reject(error.getMessage()); }
+    }
+
+    @PluginMethod
     public void getStatus(PluginCall call) {
         JSObject ret = new JSObject();
         ret.put("connected", isConnected);

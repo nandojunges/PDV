@@ -381,7 +381,7 @@ export default function Produtos({
     executarAcaoSensivel(acao, () => {
       setProdutos((prev) =>
         (Array.isArray(prev) ? prev : []).map((p) =>
-          p.id === id ? { ...p, ativo: !p.ativo, atualizadoEm: new Date().toISOString() } : p
+          p.id === id ? { ...p, ativo: p.ativo === false, atualizadoEm: new Date().toISOString() } : p
         )
       );
       if (item) {
@@ -394,8 +394,11 @@ export default function Produtos({
     if (bloqueadoEdicao) return;
     if (itensEvento.length === 0) return;
     if (!confirm("Limpar todos os itens do evento?")) return;
-    setProdutos([]);
-    setAviso({ type: "info", message: "🗑️ Todos os itens removidos" });
+    if (itensEvento.some(item => itemFoiVendidoNoEvento(item.id))) { alert("Há produtos vendidos. Inative os itens individualmente."); return; }
+    executarAcaoSensivel("limpar produtos", () => {
+      setProdutos([]);
+      setAviso({ type: "info", message: "🗑️ Todos os itens removidos" });
+    });
   }
 
   const podeFinalizar = itensEvento.length >= 1 && !readOnly;

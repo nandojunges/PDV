@@ -96,6 +96,21 @@ public class SunmiWoyouBridge {
         requireService().sendRAWData(cutCommand, callbackNoop);
     }
 
+    public void printMealPair(String tickets, ICallback callback) throws RemoteException {
+        IWoyouService printer = requireService();
+        int state = printer.updatePrinterState();
+        if (state != 1) throw new RemoteException(state == 4 ? "Acabou o papel" : "Estado da impressora: " + state);
+        printer.enterPrinterBuffer(true);
+        try {
+            printer.printText(tickets, callbackNoop);
+            printer.lineWrap(3, callbackNoop);
+            printer.exitPrinterBufferWithCallback(true, callback);
+        } catch (Exception error) {
+            printer.exitPrinterBuffer(false);
+            throw error;
+        }
+    }
+
     public int getPrinterStatus() throws RemoteException {
         return requireService().updatePrinterState();
     }

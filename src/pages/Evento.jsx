@@ -1,4 +1,5 @@
 // src/pages/Evento.jsx
+import { confirmarSenhaAcao } from "../domain/security";
 import React, { useMemo, useState, useEffect } from "react";
 import { loadJSON, saveJSON } from "../storage/storage";
 import { LS_KEYS } from "../storage/keys";
@@ -188,6 +189,8 @@ function normalizarProdutoModelo(produto, index = 0) {
     ordem: produto.ordem ?? produto.order ?? index,
   };
 
+  delete copia.eventoNome;
+  delete copia.eventoId;
   delete copia.qtd;
   delete copia.qty;
   delete copia.quantidade;
@@ -269,6 +272,7 @@ const btn = (variant = "soft") => {
 export default function Evento({
   evento,
   abrirEvento,
+  onEncerrarSemCaixa,
   vendas = [],
   caixa,
   readOnly = false,
@@ -303,13 +307,14 @@ export default function Evento({
     const map = new Map();
     for (const m of meta) {
       const nm = String(m?.nome || "").trim();
-      if (!nm) continue;
+      if (!nm || map.has(nm)) continue;
       map.set(nm, m);
     }
     return map;
   }, [vendas, evento?.nome]); // re-render quando algo muda no app
 
   const historico = useMemo(() => {
+    if (!historicoLiberado) return [];
     const vs = Array.isArray(vendas) ? vendas : [];
     const map = new Map();
 
@@ -390,7 +395,7 @@ export default function Evento({
     }
 
     return arr;
-  }, [vendas, evento, encerradosMap]);
+  }, [vendas, evento, encerradosMap, historicoLiberado]);
   const historicoVisivel = useMemo(
     () => historico.slice(0, historyLimit),
     [historico, historyLimit]
@@ -410,6 +415,20 @@ export default function Evento({
     if (!nm) return alert("Informe o nome do evento.");
     abrirEvento(nm, { modo: "local", rede: null });
     setNome("");
+  }
+
+  function encerrarSemCaixa() {
+    if (!eventoAberto || readOnly || !confirmarSenhaAcao({acao:"encerrar o evento sem caixa aberto"})) return;
+    if (!window.confirm("Encerrar este evento e guardar o cardápio e o histórico?")) return;
+    const resumo = calcularCaixaDoEvento(evento.nome);
+    const encerradoEm = new Date().toISOString();
+    const registro = { nome:evento.nome, abertoEm:evento.abertoEm, encerradoEm, produtos:produtosEvento,
+      fechamento:{abertoEm:null, fechadoEm:encerradoEm, abertura:null, pagamentosGeral:resumo.resumo.porPagamento,
+        totalVendidoGeral:resumo.resumo.total, itensGeral:resumo.itensResumo, totalSangrias:resumo.sangrias,
+        movimentos:caixa?.movimentos||[], saldoDinheiroFinal:resumo.saldoDinheiroEsperado} };
+    try { localStorage.setItem(LS_KEYS.eventosMeta, JSON.stringify([registro, ...loadEventosMeta()])); }
+    catch { alert("Não foi possível guardar o histórico. O evento continua aberto."); return; }
+    onEncerrarSemCaixa();
   }
 
   function pedirSenhaHistorico() {
@@ -437,10 +456,7 @@ export default function Evento({
   }
 
   function usarItensDoEvento(ev) {
-    if (eventoBloqueado) {
-      alertEventoBloqueado();
-      return;
-    }
+    if (eventoAberto && !confirmarSenhaAcao({ acao:"copiar itens para este evento" })) return;
 
     const itensModelo = montarProdutosModelo(ev?.nome);
     if (itensModelo.length === 0) {
@@ -449,23 +465,26 @@ export default function Evento({
     }
 
     const itensAtuais = Array.isArray(produtosEvento) ? produtosEvento : [];
-    if (itensAtuais.length > 0) {
+    if (!eventoBloqueado && itensAtuais.length > 0) {
       const substituir = window.confirm("Substituir itens atuais pelos itens deste evento?");
       if (!substituir) return;
     }
 
+    const oferta = eventoBloqueado ? [...itensAtuais, ...itensModelo.filter(item =>
+      !itensAtuais.some(atual => atual.varKey === item.varKey || (atual.nome === item.nome && atual.tipo === item.tipo && atual.comboQtd === item.comboQtd))
+    )] : itensModelo;
     const aplicarItens = () => {
-      if (typeof setProdutos === "function") setProdutos(itensModelo);
+      if (typeof setProdutos === "function") setProdutos(oferta);
       if (typeof setEvento === "function") {
         setEvento((prev) =>
           prev
             ? {
                 ...prev,
-                produtos: itensModelo,
-                itensFinalizados: false,
-                produtosConfirmados: false,
-                ajustesSalvos: false,
-                ajustesConfirmados: false,
+                produtos: oferta,
+                itensFinalizados: eventoBloqueado,
+                produtosConfirmados: eventoBloqueado,
+                ajustesSalvos: eventoBloqueado,
+                ajustesConfirmados: eventoBloqueado,
               }
             : prev
         );
@@ -478,8 +497,7 @@ export default function Evento({
         alert("Informe o nome do novo evento antes de usar os itens.");
         return;
       }
-      abrirEvento(novoNome, { modo: "local", rede: null });
-      aplicarItens();
+      if (!abrirEvento(novoNome, { modo: "local", rede: null, produtos: itensModelo })) return;
       setNome("");
       return;
     }
@@ -797,6 +815,7 @@ export default function Evento({
               Abrir evento
             </button>
 
+            {eventoAberto && !readOnly && <button style={btn("soft")} onClick={encerrarSemCaixa}>Encerrar evento sem caixa aberto</button>}
             {eventoAberto && (
               <button
                 style={btn("soft")}

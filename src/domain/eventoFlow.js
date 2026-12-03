@@ -1,18 +1,22 @@
-import { loadJSON } from "../storage/storage";
-import { LS_KEYS } from "../storage/keys";
+import { loadJSON } from "../storage/storage.js";
+import { LS_KEYS } from "../storage/keys.js";
 
 function getEventosMeta() {
   const meta = loadJSON(LS_KEYS.eventosMeta, []);
   return Array.isArray(meta) ? meta : [];
 }
 
-function getEncerradoMeta(nome) {
+export function getEncerradoMeta(nome) {
   const nm = String(nome || "").trim();
   if (!nm) return null;
   return getEventosMeta().find((m) => String(m?.nome || "").trim() === nm) || null;
 }
 
-export function getFlowState({ evento, produtos, caixa }) {
+export function caixaEmOperacao(caixa) {
+  return !caixa?.encerradoEm && (caixa?.abertura != null || Boolean(caixa?.abertoEm));
+}
+
+export function getFlowState({ evento, produtos, caixa, archive = getEncerradoMeta(evento?.nome) }) {
   const nomeEvento = String(evento?.nome || "").trim();
   if (!nomeEvento) return "SEM_EVENTO";
 
@@ -20,9 +24,10 @@ export function getFlowState({ evento, produtos, caixa }) {
   const itensFinalizados = Boolean(evento?.itensFinalizados);
   const ajustesConfirmados = Boolean(evento?.ajustesConfirmados);
 
-  const encerradoMeta = getEncerradoMeta(nomeEvento);
-  const encerradoEm = caixa?.encerradoEm || encerradoMeta?.encerradoEm;
-  if (encerradoEm) return "ENCERRADO";
+  const archivedAt = archive?.encerradoEm || archive?.fechamento?.fechadoEm;
+  if (caixa?.encerradoEm || (archivedAt && (!evento.abertoEm || archivedAt >= evento.abertoEm))) return "ENCERRADO";
+
+  if (caixaEmOperacao(caixa)) return "CAIXA_ABERTO";
 
   if (!itensFinalizados) return "ITENS_NAO_FINALIZADOS";
 
@@ -30,10 +35,7 @@ export function getFlowState({ evento, produtos, caixa }) {
 
   if (!ajustesConfirmados) return "PRODUTOS_FINALIZADOS";
 
-  const caixaAberto = caixa?.abertura != null || evento?.caixaAberto;
-  if (!caixaAberto) return "AJUSTES_CONFIRMADOS";
-
-  return "CAIXA_ABERTO";
+  return "AJUSTES_CONFIRMADOS";
 }
 
 export function getAllowedTabs(flowState, evento, hasEventoAberto) {

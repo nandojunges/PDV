@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         // ⚠️ CRÍTICO: registerPlugin DEVE vir ANTES de super.onCreate()
         try {
             registerPlugin(SunmiWoyouPlugin.class);
+            registerPlugin(MealTransportPlugin.class);
             Log.i("MainActivity", "✅ Plugin SunmiWoyou registrado com SUCESSO");
         } catch (Exception e) {
             Log.e("MainActivity", "❌ Erro ao registrar plugin SunmiWoyou", e);

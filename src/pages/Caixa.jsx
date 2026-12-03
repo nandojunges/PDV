@@ -1,4 +1,5 @@
 // src/pages/Caixa.jsx
+import { caixaEmOperacao } from "../domain/eventoFlow";
 import React, { useMemo, useState } from "react";
 import Card from "../components/Card";
 import Button from "../components/Button";
@@ -38,9 +39,6 @@ function loadEventosMeta() {
   return Array.isArray(arr) ? arr : [];
 }
 
-function saveEventosMeta(arr) {
-  saveJSON(LS_KEYS.eventosMeta, Array.isArray(arr) ? arr : []);
-}
 
 function norm(s) {
   return String(s ?? "").trim().toLowerCase();
@@ -227,14 +225,13 @@ export default function Caixa({
   const caixaSafe = caixa && typeof caixa === "object" ? caixa : {};
   const abertura = Number(caixaSafe.abertura || 0) || 0;
   const abertoEm = caixaSafe.abertoEm || null;
-  const aberturaJaDefinida = Boolean(abertoEm || abertura > 0);
+  const aberturaJaDefinida = caixaEmOperacao(caixaSafe);
 
   const eventoNome = String(evento?.nome || "").trim();
   const hasEventoConfigurado = Boolean(eventoNome);
 
   const vendasLista = Array.isArray(vendas) ? vendas : loadJSON(LS_KEYS.vendas, []);
-  const eventoCache = loadJSON(LS_KEYS.evento, null);
-  const eventoRef = eventoCache || evento;
+  const eventoRef = evento;
 
   const vendasEvento = useMemo(() => {
     const lista = Array.isArray(vendasLista) ? vendasLista : [];
@@ -435,14 +432,16 @@ export default function Caixa({
     semEsse.unshift({
       nome: eventoNome,
       encerradoEm: fecharAgora,
+      produtos: evento.produtos || [],
       fechamento,
     });
-    saveEventosMeta(semEsse);
-
-    setCaixa((prev) => ({
-      ...(prev && typeof prev === "object" ? prev : {}),
-      encerradoEm: fecharAgora,
-    }));
+    try {
+      localStorage.setItem(LS_KEYS.eventosMeta, JSON.stringify(semEsse));
+    } catch {
+      setAviso({ type:"error", message:"Não foi possível salvar o fechamento. Libere espaço e tente novamente." });
+      return;
+    }
+    onFinalizarCaixa(fechamento);
 
     // 🔥 IMPRIMIR RELATÓRIO LIMPO
     const texto = buildRelatorioText({
@@ -459,13 +458,13 @@ export default function Caixa({
     });
 
     try {
-      await printSunmi(texto);
-      setAviso({ type: "success", message: "Caixa finalizado com sucesso!" });
+      const result = await printSunmi(texto);
+      if (!result.ok) throw Error(result.error);
     } catch (error) {
-      setAviso({ type: "error", message: `Erro ao imprimir: ${error?.message || "desconhecido"}` });
+      alert("Caixa encerrado. Confira o relatório no histórico. " + (error?.message || ""));
     }
 
-    if (typeof onFinalizarCaixa === "function") onFinalizarCaixa(fechamento);
+
   }
 
   // ==================== ESTILOS ====================
