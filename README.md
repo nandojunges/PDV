@@ -30,3 +30,17 @@ npm run android:build
 ```bash
 npx cap open android
 ```
+npm run dev -- --host
+
+npm run build
+
+npx cap sync android
+
+
+
+npm run build -- --mode mobile
+npx cap sync android
+
+npm run build
+npx cap sync android
+npx cap open android
