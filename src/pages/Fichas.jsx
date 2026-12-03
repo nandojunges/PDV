@@ -13,7 +13,7 @@ function getCode(){
  const code=randomHex(12);localStorage.setItem(deviceKey,code);return code;
 }
 function ticket(job,number){
- return ['FICHA DE ALMOÇO',job.eventName,job.name,job.spouse?'Cônjuge: '+job.spouse:'',number+' de 2 · Anuidade 2025'].filter(Boolean).join('\n');
+ return ['FICHA DE ALMOÇO',job.eventName,job.name,job.spouse?'Cônjuge: '+job.spouse:'',number+' de 2 · Anuidade '+job.year].filter(Boolean).join('\n');
 }
 function deadline(action,ms){
  let timer;
@@ -41,7 +41,7 @@ export default function Fichas({voltar}){
      localStorage.setItem(journal,JSON.stringify(record));
     }
     if(record.stage==='claim'){
-     const {job,reset,transport:route}=await send({action:'claim',request:record.request});
+     const {job,reset,transport:route}=await send({action:'claim',request:record.request,supportsYear:true});
      if(stopped)return;
      if(!job){if(reset)localStorage.removeItem(journal);setMessage(route+' conectado · aguardando fichas');return}
      setBusy(true);

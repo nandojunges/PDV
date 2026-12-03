@@ -47,7 +47,7 @@ npx cap open android
 
 ## Fichas de almoço da tesouraria
 
-Na Sunmi, abra **Evento → Fichas de almoço dos sócios**. No site, em **Sócios → Vincular Sunmi**, selecione a festa e digite o código mostrado na máquina. Mantenha a tela de fichas aberta. Na coluna de 2025, **Imprimir 2 fichas** envia o nome do titular e, quando cadastrado, do cônjuge. Cada festa tem seu próprio histórico. Uma reimpressão gera um novo par e exige motivo.
+Na Sunmi, abra **Evento → Fichas de almoço dos sócios**. No site, em **Sócios → Vincular Sunmi**, selecione a festa e digite o código mostrado na máquina. Mantenha a tela de fichas aberta. Na coluna do exercício atual, o botão de impressora **Imprimir 2 fichas** envia o nome do titular e, quando cadastrado, do cônjuge. Cada festa tem seu próprio histórico. Uma reimpressão gera um novo par e exige motivo.
 
 A conexão usual é pela internet da Sunmi. Para usar a internet do computador pelo cabo de dados, instale o Android SDK Platform-Tools no Windows, habilite a depuração USB na Sunmi e autorize seu computador no aparelho. Na pasta do PDV, execute:
 
