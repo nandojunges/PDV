@@ -59,6 +59,6 @@ Conecte a Sunmi ao computador com um cabo de dados e autorize a depuração USB 
 node scripts/fichas-usb.mjs
 ```
 
-Mantenha essa janela e o PDV abertos. O aplicativo prioriza a ponte USB para acessar a fila pela internet do computador. Sem a ponte, tenta a rede da Sunmi. Para usar um SDK fora do local padrão, configure `ADB_PATH` com o caminho do executável adb.
+Mantenha essa janela e o PDV abertos. As fichas dos sócios usam somente a ponte USB e a internet do computador. Se o cabo desconectar, os pedidos aguardam a reconexão. Para usar um SDK fora do local padrão, configure `ADB_PATH` com o caminho do executável adb.
 
-Se a impressora informar falha, confira o papel e solicite a reimpressão no computador. Em modelos que exigem confirmação manual, a opção permanece disponível na tela de fichas da Sunmi.
+Cada ficha é enviada como uma imagem de 384 pontos. O aplicativo registra quando o serviço da impressora aceita as duas imagens. Se a impressora informar falha, confira o papel e solicite a reimpressão no computador. Em modelos que exigem confirmação manual, a opção permanece disponível na tela de fichas da Sunmi.

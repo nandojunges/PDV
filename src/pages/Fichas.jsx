@@ -2,6 +2,8 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {SunmiWoyou,withPrinter} from '../utils/sunmiPrinter';
 
+import {printMemberMealTickets} from '../print/memberMealTickets';
+
 const transport=registerPlugin('MealTransport');
 const journal='pdv-fichas-tentativa',deviceKey='pdv-fichas-codigo';
 function randomHex(length){
@@ -12,17 +14,9 @@ function getCode(){
  if(saved)return saved;
  const code=randomHex(12);localStorage.setItem(deviceKey,code);return code;
 }
-function ticket(job,number){
- return ['FICHA DE ALMOÇO',job.eventName,job.name,job.spouse?'Cônjuge: '+job.spouse:'',number+' de 2 · Anuidade '+job.year].filter(Boolean).join('\n');
-}
-function deadline(action,ms){
- let timer;
- return Promise.race([action,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Sem confirmação da impressora. Confira as duas fichas.')),ms)})]).finally(()=>clearTimeout(timer));
-}
-
 export default function Fichas({visible,voltar}){
  const [manual,setManual]=useState(()=>localStorage.getItem('pdv-fichas-manual')==='sim');
- const [code]=useState(getCode),[message,setMessage]=useState('Aguardando conexão…'),[busy,setBusy]=useState(false);
+ const [code]=useState(getCode),[message,setMessage]=useState('Aguardando a ponte USB…'),[busy,setBusy]=useState(false);
  const manualConfirmation=useRef(false);
  useEffect(()=>{manualConfirmation.current=visible&&manual},[visible,manual]);
  useEffect(()=>{
@@ -50,20 +44,13 @@ export default function Fichas({visible,voltar}){
      record={...record,id:job.id,stage:'printing',name:job.name};
      localStorage.setItem(journal,JSON.stringify(record));
      try{
-      await withPrinter(async()=>{
-       const connection=await deadline(SunmiWoyou.connect(),5000);
-       if(!connection.ok)throw Error('Impressora desconectada');
-       const text=ticket(job,1)+'\n\n\n-------------------------------\n'+ticket(job,2)+'\n\n\n';
-       if(manualConfirmation.current){
-        const result=await deadline(SunmiWoyou.printText({text}),10000);
-        if(!result.ok)throw Error(result.error||'Falha ao enviar as fichas');
-        if(!window.confirm('As duas fichas de '+job.name+' saíram legíveis?'))throw Error('Operador não confirmou as duas fichas.');
-       }else{
-        const result=await deadline(SunmiWoyou.printMealPair({text}),30000);
-        if(!result.ok)throw Error(result.error||'Confira a saída das fichas.');
-       }
-      });
-      record.status='printed';record.detail='';
+      await withPrinter(()=>printMemberMealTickets(SunmiWoyou,job));
+      const manual=manualConfirmation.current;
+      if(manual&&!window.confirm('As duas fichas de '+job.name+' saíram legíveis?')){
+       throw Error('Operador não confirmou as duas fichas.');
+      }
+      record.status='printed';
+      record.detail=manual?'Saída confirmada pelo operador.':'Duas fichas enviadas à impressora. Confira o papel.';
      }catch(e){record.status='failed';record.detail=e.message||'Confira o papel.'}
     }else if(record.stage==='printing'){
      record.status='failed';record.detail='Aplicativo interrompido. Confira as fichas antes de reimprimir.';

@@ -40,24 +40,18 @@ public class MealTransportPlugin extends Plugin {
         if (payload == null) { call.reject("Pedido vazio"); return; }
         worker.execute(() -> {
             try {
-                JSObject reply;
-                try {
-                    Proxy usb = new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", 18742));
-                    reply = post(payload, usb);
-                    reply.put("transport","USB");
-                } catch (IOException disconnected) {
-                    reply = post(payload, Proxy.NO_PROXY);
-                    reply.put("transport","Rede");
-                }
+                Proxy usb = new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", 18742));
+                JSObject reply = post(payload, usb);
+                reply.put("transport","USB");
                 call.resolve(reply);
-            } catch (Exception error) { call.reject("Sem conexão com a tesouraria. " + error.getMessage()); }
+            } catch (Exception error) { call.reject("Confira o cabo USB, a ponte no computador e a internet do computador. " + error.getMessage()); }
         });
     }
 
     private JSObject post(JSObject payload, Proxy route) throws Exception {
         HttpsURLConnection conn = (HttpsURLConnection)new URL(API).openConnection(route);
         try {
-            conn.setConnectTimeout(route == Proxy.NO_PROXY ? 6000 : 1200);
+            conn.setConnectTimeout(1200);
             conn.setReadTimeout(9000);
             conn.setInstanceFollowRedirects(false);
             conn.setRequestMethod("POST");
