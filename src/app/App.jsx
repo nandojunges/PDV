@@ -313,10 +313,16 @@ export default function App() {
   }, [podeVoltar]);
 
 
-  if (fichas) return <Suspense fallback={loadingFallback}><Fichas voltar={() => setFichas(false)} /></Suspense>;
+  const ouvirImpressora = fichas || Boolean(localStorage.getItem("pdv-fichas-codigo"));
 
   return (
-    <div style={{ minHeight: "100vh", background: "#f5f6f8" }}>
+    <>
+      {ouvirImpressora && (
+        <Suspense fallback={fichas ? loadingFallback : null}>
+          <Fichas visible={fichas} voltar={() => setFichas(false)} />
+        </Suspense>
+      )}
+    <div hidden={fichas} style={{ minHeight: "100vh", background: "#f5f6f8" }}>
       <TopBar
         tab={tab}
         onTabClick={handleTabClick}
@@ -465,6 +471,7 @@ export default function App() {
         )}
       </main>
     </div>
+    </>
   );
 }
   const loadingFallback = (

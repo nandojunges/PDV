@@ -47,18 +47,18 @@ npx cap open android
 
 ## Fichas de almoço da tesouraria
 
-Na Sunmi, abra **Evento → Fichas de almoço dos sócios**. No site, em **Sócios → Vincular Sunmi**, selecione a festa e digite o código mostrado na máquina. Mantenha a tela de fichas aberta. Na coluna do exercício atual, o botão de impressora **Imprimir 2 fichas** envia o nome do titular e, quando cadastrado, do cônjuge. Cada festa tem seu próprio histórico. Uma reimpressão gera um novo par e exige motivo.
+Abra **Evento → Fichas de almoço dos sócios** na Sunmi para consultar o código da impressora. No computador, abra **Sócios → Vincular Sunmi**, informe o código e deixe **Somente imprimir** selecionado. O vínculo permanece salvo. A opção de evento acrescenta o nome da festa às fichas.
 
-A conexão usual é pela internet da Sunmi. Para usar a internet do computador pelo cabo de dados, instale o Android SDK Platform-Tools no Windows, habilite a depuração USB na Sunmi e autorize seu computador no aparelho. Na pasta do PDV, execute:
+Com o PDV aberto em qualquer aba, clique no ícone de impressora ao lado da anuidade paga do exercício atual. A Sunmi imprime duas fichas com o nome do sócio e do cônjuge cadastrado. O site guarda o resultado por sócio e exercício e pede um motivo para reimprimir. A emissão pode ocorrer com o caixa aberto ou fechado e não movimenta valores.
+
+### Cabo USB
+
+Conecte a Sunmi ao computador com um cabo de dados e autorize a depuração USB na primeira conexão. Com o Android SDK Platform-Tools instalado, execute na pasta do PDV:
 
 ```powershell
 node scripts/fichas-usb.mjs
 ```
 
-Se o adb estiver apenas no SDK instalado pelo Android Studio, defina antes:
+Mantenha essa janela e o PDV abertos. O aplicativo prioriza a ponte USB para acessar a fila pela internet do computador. Sem a ponte, tenta a rede da Sunmi. Para usar um SDK fora do local padrão, configure `ADB_PATH` com o caminho do executável adb.
 
-```powershell
-$env:ADB_PATH = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-```
-
-Mantenha a janela aberta. A ponte aceita apenas conexões locais para o site da tesouraria. O aplicativo tenta USB primeiro e usa sua rede se a ponte estiver indisponível. Um pedido interrompido durante a impressão precisa de conferência antes de emitir outro par. Se o serviço da impressora não confirmar o resultado, a opção **Confirmar a saída do papel manualmente** permite usar a impressão de texto e confirmar as duas fichas na própria Sunmi.
+Se a impressora informar falha, confira o papel e solicite a reimpressão no computador. Em modelos que exigem confirmação manual, a opção permanece disponível na tela de fichas da Sunmi.

@@ -7,6 +7,7 @@ type SunmiWoyouPlugin = {
   connect(): Promise<{ ok: boolean; message?: string; error?: string }>;
   initPrinter(): Promise<{ ok: boolean; message?: string; error?: string }>;
   printText(options: { text: string }): Promise<{ ok: boolean; message?: string; error?: string }>;
+  printMealPair(options: { text: string }): Promise<PrintResult>;
   printBitmap(options: { base64: string }): Promise<{ ok: boolean; message?: string; error?: string }>; // 👈 NOVO
   lineWrap(options: { lines: number }): Promise<{ ok: boolean; message?: string; error?: string }>;
   cutPaper(): Promise<{ ok: boolean; message?: string; error?: string }>;
@@ -19,6 +20,14 @@ const isNativeAndroid = () => {
   return Capacitor.getPlatform() === "android" && Capacitor.isNativePlatform();
 };
 
+// A Sunmi compartilha o mesmo serviço e buffer para vendas e fichas de sócios.
+let printerReady: Promise<void> = Promise.resolve();
+export function withPrinter<T>(operation: () => Promise<T>): Promise<T> {
+  const result = printerReady.then(operation);
+  printerReady = result.then(() => {}, () => {});
+  return result;
+}
+
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 // ==================== FUNÇÃO PRINCIPAL ====================
@@ -28,7 +37,11 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
  * @param texto Texto a ser impresso
  * @returns Resultado da impressão
  */
-export async function imprimirTexto(texto: string): Promise<PrintResult> {
+export function imprimirTexto(texto: string): Promise<PrintResult> {
+  return withPrinter(() => imprimirTextoAgora(texto));
+}
+
+async function imprimirTextoAgora(texto: string): Promise<PrintResult> {
   if (!isNativeAndroid()) {
     console.log("Preview:", texto);
     return { ok: true };
@@ -72,7 +85,11 @@ export async function imprimirTexto(texto: string): Promise<PrintResult> {
  * @param base64 Imagem em formato base64
  * @returns Resultado da impressão
  */
-export async function imprimirBitmap(base64: string): Promise<PrintResult> {
+export function imprimirBitmap(base64: string): Promise<PrintResult> {
+  return withPrinter(() => imprimirBitmapAgora(base64));
+}
+
+async function imprimirBitmapAgora(base64: string): Promise<PrintResult> {
   if (!isNativeAndroid()) {
     console.log("Preview de bitmap (simulado)");
     return { ok: true };
@@ -114,7 +131,11 @@ export async function imprimirBitmap(base64: string): Promise<PrintResult> {
 /**
  * Diagnóstico completo da impressora
  */
-export async function diagnosticarSunmi(): Promise<string> {
+export function diagnosticarSunmi(): Promise<string> {
+  return withPrinter(() => diagnosticarSunmiAgora());
+}
+
+async function diagnosticarSunmiAgora(): Promise<string> {
   if (!isNativeAndroid()) return "Não está em Android nativo";
 
   let log = "=== DIAGNÓSTICO SUNMI ===\n";
