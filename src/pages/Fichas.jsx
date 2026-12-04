@@ -17,6 +17,7 @@ function getCode(){
 export default function Fichas({visible,voltar}){
  const [manual,setManual]=useState(()=>localStorage.getItem('pdv-fichas-manual')==='sim');
  const [code]=useState(getCode),[message,setMessage]=useState('Aguardando a ponte USB…'),[busy,setBusy]=useState(false);
+ const [lastResult,setLastResult]=useState('');
  const manualConfirmation=useRef(false);
  useEffect(()=>{manualConfirmation.current=visible&&manual},[visible,manual]);
  useEffect(()=>{
@@ -39,7 +40,8 @@ export default function Fichas({visible,voltar}){
     if(record.stage==='claim'){
      const {job,reset,transport:route}=await send({action:'claim',request:record.request,supportsYear:true});
      if(stopped)return;
-     if(!job){if(reset)localStorage.removeItem(journal);setMessage(route+' conectado · aguardando fichas');return}
+     setMessage(job?route+' conectado':route+' conectado · aguardando fichas');
+     if(!job){if(reset)localStorage.removeItem(journal);return}
      setBusy(true);
      record={...record,id:job.id,stage:'printing',name:job.name};
      localStorage.setItem(journal,JSON.stringify(record));
@@ -58,16 +60,17 @@ export default function Fichas({visible,voltar}){
     record.stage='finish';localStorage.setItem(journal,JSON.stringify(record));
     await send({action:'finish',id:record.id,request:record.request,status:record.status,detail:record.detail});
     localStorage.removeItem(journal);delay=100;
-    if(!stopped)setMessage(record.name+' · '+(record.status==='printed'?'duas fichas impressas':record.detail));
+    if(!stopped)setLastResult(record.name+' · '+(record.status==='printed'?(record.detail||'Duas fichas enviadas.'):(record.detail||'Confira o papel.')));
    }catch(e){delay=6500;if(!stopped)setMessage(e.message||'Aguardando conexão')}
    finally{if(!stopped){setBusy(false);timer=setTimeout(poll,delay)}}
   }
   timer=setTimeout(poll,0);return ()=>{stopped=true;clearTimeout(timer);transport.keepAwake({enabled:false}).catch(()=>{})};
  },[code]);
  if(!visible)return null;
- return <main className="appMain"><h2>Fichas de almoço</h2><p>Em Sócios, selecione Vincular Sunmi e informe este código.</p>
+ return <main className="appMain"><h2>Fichas de almoço por USB</h2><p>Em Sócios, selecione Vincular Sunmi e informe este código.</p>
   <strong style={{fontFamily:'monospace'}}>{code.match(/.{4}/g).join(' ')}</strong>
   <p role="status">{busy?'Imprimindo…':message}</p>
+  {lastResult&&<p role="status">Último pedido: {lastResult}</p>}
   <label><input type="checkbox" disabled={busy} checked={manual} onChange={e=>{
    setManual(e.target.checked);localStorage.setItem('pdv-fichas-manual',e.target.checked?'sim':'não');
   }}/> Confirmar o papel manualmente enquanto esta tela estiver aberta</label>
