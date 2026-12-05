@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Generated interface thumbnails (original icons remain tracked)
+/public/Icons-ui/
