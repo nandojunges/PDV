@@ -16,7 +16,7 @@ function getCode(){
 }
 export default function Fichas({visible,voltar}){
  const [manual,setManual]=useState(()=>localStorage.getItem('pdv-fichas-manual')==='sim');
- const [code]=useState(getCode),[message,setMessage]=useState('Aguardando a ponte USB…'),[busy,setBusy]=useState(false);
+ const [code]=useState(getCode),[message,setMessage]=useState('Conectando à tesouraria…'),[busy,setBusy]=useState(false);
  const [lastResult,setLastResult]=useState('');
  const [showCode,setShowCode]=useState(false),[needsPairing,setNeedsPairing]=useState(false);
  const manualConfirmation=useRef(false);
@@ -28,7 +28,7 @@ export default function Fichas({visible,voltar}){
   const send=async payload=>{
    let reply;
    try{reply=await transport.request({payload:{...payload,code}})}
-   catch{throw Error('Sunmi desconectada da tesouraria. Confira o cabo e a ponte USB no computador.')}
+   catch{throw Error('Sunmi desconectada da tesouraria. Confira o Wi-Fi da máquina ou o cabo USB.')}
    if(reply.error){
     if(reply.httpStatus===403&&!stopped)setNeedsPairing(true);
     throw Error(reply.error);
@@ -47,7 +47,8 @@ export default function Fichas({visible,voltar}){
     if(record.stage==='claim'){
      const {job,reset,transport:route}=await send({action:'claim',request:record.request,supportsYear:true});
      if(stopped)return;
-     setMessage(job?route+' conectado':route+' conectado · aguardando fichas');
+     const connection=route==='USB'?'USB conectado':'Conectada pela rede';
+     setMessage(job?connection:connection+' · aguardando fichas');
      if(!job){if(reset)localStorage.removeItem(journal);return}
      setBusy(true);
      record={...record,id:job.id,stage:'printing',name:job.name};
@@ -74,7 +75,7 @@ export default function Fichas({visible,voltar}){
   timer=setTimeout(poll,0);return ()=>{stopped=true;clearTimeout(timer);transport.keepAwake({enabled:false}).catch(()=>{})};
  },[code]);
  if(!visible)return null;
- return <main className="appMain"><h2>Fichas de almoço por USB</h2>
+ return <main className="appMain"><h2>Fichas de almoço dos sócios</h2>
   <p role="status">{busy?'Imprimindo…':message}</p>
   {!needsPairing&&<button type="button" aria-expanded={showCode} onClick={()=>setShowCode(!showCode)}>{showCode?'Ocultar código':'Mostrar código de vínculo'}</button>}
   {(needsPairing||showCode)&&<div><p>Em Sócios, use este código para vincular a Sunmi.</p>

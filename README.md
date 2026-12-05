@@ -51,14 +51,10 @@ Abra **Evento → Fichas de almoço dos sócios** na Sunmi para consultar o cód
 
 Com o PDV aberto em qualquer aba, clique no ícone de impressora ao lado da anuidade paga do exercício atual. A Sunmi imprime duas fichas com o nome do sócio e do cônjuge cadastrado. O site guarda o resultado por sócio e exercício e pede um motivo para reimprimir. A emissão pode ocorrer com o caixa aberto ou fechado e não movimenta valores.
 
-### Cabo USB
+### Conectar por USB ou pela rede
 
-Conecte a Sunmi ao computador com um cabo de dados e autorize a depuração USB na primeira conexão. Com o Android SDK Platform-Tools instalado, execute na pasta do PDV:
+No Windows com Git, Node.js e Android Studio instalados, baixe **Preparar Sunmi para Windows** na janela da impressora em **Sócios**. Extraia o ZIP e abra **Preparar-Sunmi.cmd** uma vez com a Sunmi conectada. Autorize a depuração USB se o Android pedir. O assistente atualiza o aplicativo usando a assinatura de teste desse computador e ativa a ponte USB na inicialização do usuário. Para remover a inicialização automática, abra **Desativar-USB.cmd**.
 
-```powershell
-node scripts/fichas-usb.mjs
-```
-
-Mantenha essa janela e o PDV abertos. As fichas dos sócios usam somente a ponte USB e a internet do computador. Se o cabo desconectar, os pedidos aguardam a reconexão. Para usar um SDK fora do local padrão, configure `ADB_PATH` com o caminho do executável adb.
+No uso diário basta conectar o cabo de dados. A ponte abre o PDV ao detectar a máquina autorizada. Para usar a rede, deixe o PDV aberto na Sunmi com Wi-Fi e internet. O computador e a Sunmi acessam a mesma fila no site. O aplicativo tenta o cabo primeiro e, se ele estiver indisponível, consulta a fila pela rede. A troca de conexão conserva o identificador do pedido.
 
 Cada ficha é enviada como uma imagem de 384 pontos. O aplicativo registra quando o serviço da impressora aceita as duas imagens. Se a impressora informar falha, confira o papel e solicite a reimpressão no computador. Em modelos que exigem confirmação manual, a opção permanece disponível na tela de fichas da Sunmi.
