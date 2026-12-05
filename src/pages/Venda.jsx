@@ -581,6 +581,64 @@ export default function Venda({
 
   const itensConfirm = Array.isArray(vendaDraft?.carrinho) ? vendaDraft.carrinho : [];
 
+  // Keep the product grid stable while the cart or payment fields change.
+  const productCards = useMemo(() => produtosAtivosVisiveis.map((p) => {
+            const isCombo = p.tipo === "combo" || p.comboQtd;
+            const comboCount = Math.max(2, Number(p.comboQtd) || 0);
+            const precoTotal = Number(p.preco) || 0;
+            const precoUnitario = comboCount ? precoTotal / comboCount : 0;
+
+            return (
+              <button
+                key={p.id}
+                className="product-button"
+                style={styles.produtoCard}
+                onClick={() => addProduto(p)}
+                disabled={isPrinting}
+                title={p.nome}
+              >
+                {typeof p.img === "string" && p.img ? (
+                  <img
+                    src={p.img.startsWith("/Icons/") ? uiIconPath(p.img) : p.img}
+                    alt={p.nome}
+                    width={42}
+                    height={42}
+                    loading="eager"
+                    onError={(e) => { if (e.currentTarget.getAttribute("src") !== p.img) e.currentTarget.src = p.img; }}
+                    decoding="async"
+                    style={{
+                      width: 42,
+                      height: 42,
+                      objectFit: "contain",
+                    }}
+                  />
+                ) : (
+                  <IconImg iconKey={p.iconKey} size={42} />
+                )}
+
+                <div style={styles.produtoNome}>
+                  {p.nome}
+                </div>
+
+                {isCombo && (
+                  <div style={styles.comboChip}>
+                    {comboCount} itens
+                  </div>
+                )}
+
+                <div style={{ fontWeight: 800, fontSize: 12, color: "#111827" }}>
+                  {fmtBRL(precoTotal)}
+                </div>
+
+                {isCombo && comboCount > 0 && (
+                  <div style={{ fontSize: 8, color: "#6b7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
+                    ({fmtBRL(precoUnitario)}/ficha)
+                  </div>
+                )}
+              </button>
+            );
+          }), [produtosAtivosVisiveis, styles, addProduto, isPrinting]);
+
   return (
     <div className="venda-container">
       <style>{`
@@ -805,62 +863,7 @@ export default function Venda({
         )}
 
         <div className="grid-3">
-          {produtosAtivosVisiveis.map((p) => {
-            const isCombo = p.tipo === "combo" || p.comboQtd;
-            const comboCount = Math.max(2, Number(p.comboQtd) || 0);
-            const precoTotal = Number(p.preco) || 0;
-            const precoUnitario = comboCount ? precoTotal / comboCount : 0;
-
-            return (
-              <button
-                key={p.id}
-                className="product-button"
-                style={styles.produtoCard}
-                onClick={() => addProduto(p)}
-                disabled={isPrinting}
-                title={p.nome}
-              >
-                {typeof p.img === "string" && p.img ? (
-                  <img
-                    src={p.img.startsWith("/Icons/") ? uiIconPath(p.img) : p.img}
-                    alt={p.nome}
-                    width={42}
-                    height={42}
-                    loading="eager"
-                    onError={(e) => { if (e.currentTarget.getAttribute("src") !== p.img) e.currentTarget.src = p.img; }}
-                    decoding="async"
-                    style={{
-                      width: 42,
-                      height: 42,
-                      objectFit: "contain",
-                    }}
-                  />
-                ) : (
-                  <IconImg iconKey={p.iconKey} size={42} />
-                )}
-
-                <div style={styles.produtoNome}>
-                  {p.nome}
-                </div>
-
-                {isCombo && (
-                  <div style={styles.comboChip}>
-                    {comboCount} itens
-                  </div>
-                )}
-
-                <div style={{ fontWeight: 800, fontSize: 12, color: "#111827" }}>
-                  {fmtBRL(precoTotal)}
-                </div>
-
-                {isCombo && comboCount > 0 && (
-                  <div style={{ fontSize: 8, color: "#6b7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
-                    ({fmtBRL(precoUnitario)}/ficha)
-                  </div>
-                )}
-              </button>
-            );
-          })}
+          {productCards}
 
           {produtosAtivos.length === 0 && (
             <div style={{ gridColumn: "1/-1", textAlign: "center", padding: 18, color: "#6b7280" }}>
