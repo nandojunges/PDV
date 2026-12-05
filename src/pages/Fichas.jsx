@@ -22,7 +22,7 @@ export default function Fichas({visible,voltar}){
  const [showCode,setShowCode]=useState(false),[needsPairing,setNeedsPairing]=useState(false);
  const manualConfirmation=useRef(false);
  const ticketScreen=useRef(visible);
- useEffect(()=>{ticketScreen.current=visible},[visible]);
+ useEffect(()=>{ticketScreen.current=visible;if(!visible)setShowCode(false)},[visible]);
  useEffect(()=>{manualConfirmation.current=visible&&manual},[visible,manual]);
  useEffect(()=>{
   if(Capacitor.getPlatform()!=='android'){setMessage('Abra esta tela no aplicativo Android da Sunmi.');return}
@@ -90,7 +90,7 @@ export default function Fichas({visible,voltar}){
    <div className="meal-status" role="status"><span className={connected?"meal-dot connected":"meal-dot"}/><strong>{busy?"Imprimindo fichas":connected?"Sunmi conectada":"Aguardando conexão"}</strong></div>
    <p>{message}</p>
    <div className="meal-divider"/>
-   <Button small variant="default" aria-expanded={showCode||needsPairing} onClick={()=>setShowCode(v=>!v)}>{showCode||needsPairing?"Ocultar código":"Mostrar código de vínculo"}</Button>
+   {needsPairing?<p><b>Vínculo necessário</b></p>:<Button small variant="default" aria-expanded={showCode} onClick={()=>setShowCode(v=>!v)}>{showCode?"Ocultar código":"Mostrar código de vínculo"}</Button>}
    {(needsPairing||showCode)&&<div className="meal-code"><small>Informe na aba Sócios da tesouraria</small><strong>{code.match(/.{4}/g).join(" ")}</strong></div>}
   </section>
   <section className="meal-card"><div className="meal-overline">ÚLTIMA IMPRESSÃO</div><p className="meal-last" role="status">{lastResult||"Nenhum pedido nesta sessão."}</p></section>

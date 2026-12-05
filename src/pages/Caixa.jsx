@@ -126,7 +126,7 @@ function getDeviceInfo(venda) {
 
 // O mesmo modelo gráfico é usado no fechamento e nas reimpressões.
 function buildFinancialReport(f) {
- return {title:"FECHAMENTO DE CAIXA",eventName:f.eventoNome,openedAt:f.abertoEm,closedAt:f.fechadoEm,opening:f.abertura,sales:f.totalVendidoGeral,payments:f.pagamentosGeral,items:f.itensGeral,withdrawals:f.sangrias,withdrawalTotal:f.totalSangrias,cashBalance:f.saldoDinheiroFinal};
+ return {title:"FECHAMENTO DE CAIXA",eventName:f.eventoNome,openedAt:f.abertoEm,closedAt:f.fechadoEm,opening:f.abertura,sales:f.totalVendidoGeral,payments:f.pagamentosGeral,items:f.itensGeral,withdrawals:f.sangrias,withdrawalTotal:f.totalSangrias,reinforcement:f.totalReforcos,cashBalance:f.saldoDinheiroFinal};
 }
 export default function Caixa({
   evento = {},
@@ -209,9 +209,10 @@ export default function Caixa({
   const totalSangrias = useMemo(() => {
     return sangrias.reduce((s, mov) => s + (Number(mov?.valor) || 0), 0);
   }, [sangrias]);
+  const totalReforcos = useMemo(() => movimentos.filter(m=>m?.tipo==="reforco").reduce((sum,m)=>sum+(Number(m.valor)||0),0),[movimentos]);
   const totalNoCaixaAgora = useMemo(() => {
-    return abertura + entrouDinheiro - totalSangrias;
-  }, [abertura, entrouDinheiro, totalSangrias]);
+    return abertura + entrouDinheiro + totalReforcos - totalSangrias;
+  }, [abertura, entrouDinheiro, totalReforcos, totalSangrias]);
 
   const sangriaValor = useMemo(() => {
     return Number(toNumBR(sangriaTxt) || 0) || 0;
@@ -319,7 +320,7 @@ export default function Caixa({
 
     const fecharAgora = new Date().toISOString();
     const totalSangriasSafe = Number(totalSangrias || 0) || 0;
-    const saldoDinheiroFinal = Number(abertura || 0) + Number(pagamentosGeral.dinheiro || 0) - totalSangriasSafe;
+    const saldoDinheiroFinal = Number(abertura || 0) + Number(pagamentosGeral.dinheiro || 0) + totalReforcos - totalSangriasSafe;
 
     const fechamento = {
       eventoNome,
@@ -347,6 +348,7 @@ export default function Caixa({
         criadoEm: mov?.criadoEm || null,
       })),
       totalSangrias: totalSangriasSafe,
+      totalReforcos,
       saldoDinheiroFinal,
     };
 

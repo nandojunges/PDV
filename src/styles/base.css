@@ -468,7 +468,6 @@ html { scroll-padding-top: var(--sticky-offset, 140px); }
 .pdv-shell .cardTitle{font-weight:750;letter-spacing:-.02em}
 .pdv-shell .input{border-radius:8px;border-color:#cdd9df}
 .low-performance *,.low-performance *::before,.low-performance *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-.low-performance .ticketPreviewImg{filter:none!important}
 .meal-screen{padding:12px;max-width:560px;margin:0 auto;color:#20394a;font-family:system-ui,-apple-system,Roboto,Arial,sans-serif;display:grid;gap:10px}
 .meal-header{display:flex;align-items:center;gap:10px;padding:5px 0 8px}
 .meal-header>div{min-width:0}.meal-header small,.meal-overline{font-size:10px;letter-spacing:.08em;font-weight:750;color:#607482}

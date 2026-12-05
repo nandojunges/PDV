@@ -48,9 +48,11 @@ export function renderReportPages(data){
   probe.font=font;
   const valWidth=row?Math.min(INNER-90,Math.ceil(probe.measureText(b.value).width)+10):0;
   const lines=splitWords(probe,b.text,INNER-valWidth,font);
-  const detail=b.type==="item"?splitWords(probe,b.detail,INNER-115,"17px Arial"):[];
+  probe.font="bold 19px Arial";
+  const itemValueWidth=b.type==="item"?Math.min(INNER-90,Math.ceil(probe.measureText(b.value).width)+9):0;
+  const detail=b.type==="item"?splitWords(probe,b.detail,INNER-itemValueWidth,"17px Arial"):[];
   const height=b.type==="section"?34:b.type==="item"?lines.length*23+Math.max(detail.length,1)*22+13:lines.length*(b.type==="title"?31:b.type==="event"?27:25)+(row?12:8);
-  return {...b,font,lines,detail,height};
+  return {...b,font,lines,detail,height,valWidth,itemValueWidth};
  });
  const groups=[];let group=[],height=14;
  for(const b of measured){if(group.length&&height+b.height+12>MAX_HEIGHT){groups.push(group);group=[];height=14;}group.push(b);height+=b.height;}
@@ -65,12 +67,12 @@ export function renderReportPages(data){
    const step=b.type==="title"?31:b.type==="event"?27:b.type==="item"?23:25;
    if(b.type==="total")ctx.fillRect(PAD,y,INNER,2);
    const offset=b.type==="total"?6:0;
-   b.lines.forEach((line,i)=>draw(line,centered?WIDTH/2:PAD,y+offset+i*step,b.font,centered?"center":"left",b.type==="row"||b.type==="total"?Math.max(90,INNER-ctx.measureText(b.value).width-12):INNER));
-   if(b.type==="row"||b.type==="total")draw(b.value,WIDTH-PAD,y+offset,b.font,"right",INNER-90);
+   b.lines.forEach((line,i)=>draw(line,centered?WIDTH/2:PAD,y+offset+i*step,b.font,centered?"center":"left",b.type==="row"||b.type==="total"?INNER-b.valWidth:INNER));
+   if(b.type==="row"||b.type==="total")draw(b.value,WIDTH-PAD,y+offset,b.font,"right",b.valWidth-6);
    if(b.type==="item"){
     const dy=y+b.lines.length*step;
-    b.detail.forEach((line,i)=>draw(line,PAD,dy+i*22,"17px Arial","left",INNER-115));
-    draw(b.value,WIDTH-PAD,dy,"bold 19px Arial","right",112);
+    b.detail.forEach((line,i)=>draw(line,PAD,dy+i*22,"17px Arial","left",INNER-b.itemValueWidth));
+    draw(b.value,WIDTH-PAD,dy,"bold 19px Arial","right",b.itemValueWidth-5);
     ctx.fillRect(PAD,y+b.height-5,INNER,1);
    }
    y+=b.height;
