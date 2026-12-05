@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/build-ui-icons.mjs",
     "build": "vite build",
+    "prebuild:mobile": "node scripts/build-ui-icons.mjs",
     "build:mobile": "vite build --mode mobile",
     "android:sync": "npx cap sync android",
     "android:build": "npm run build && npm run android:sync",
