@@ -1,46 +1,95 @@
-// A mesma largura em pontos usada nas fichas de venda da Sunmi V2.
+import { drawFrame } from "./ticketBitmap";
+
 const width = 384;
-const margin = 16;
+const innerWidth = width - 52;
+const frameHeight = 400;
+
+function wrapText(ctx, text, font) {
+  ctx.font = font;
+  const lines = [];
+  let current = "";
+  for (const word of String(text ?? "").trim().split(/\s+/)) {
+    const next = current ? current + " " + word : word;
+    if (current && ctx.measureText(next).width > innerWidth) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = next;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+// Prato e talheres em traço preto, sem depender da rede ou de imagens coloridas.
+function drawMealIcon(ctx, centerY) {
+  ctx.save();
+  ctx.translate(width / 2, centerY);
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const radius of [68, 51]) {
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(-111, -64);
+  ctx.lineTo(-111, -31);
+  ctx.quadraticCurveTo(-111, -17, -99, -17);
+  ctx.quadraticCurveTo(-87, -17, -87, -31);
+  ctx.lineTo(-87, -64);
+  ctx.moveTo(-99, -64);
+  ctx.lineTo(-99, 64);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(101, -65);
+  ctx.quadraticCurveTo(82, -46, 84, 2);
+  ctx.lineTo(101, 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(101, -64);
+  ctx.lineTo(101, 64);
+  ctx.stroke();
+  ctx.restore();
+}
 
 function ticketImage(job, number) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   const ctx = canvas.getContext("2d");
-  const rows = [];
-  function row(text, size, bold = false) {
-    if (!text) return;
-    const font = (bold ? "bold " : "") + size + "px sans-serif";
-    ctx.font = font;
-    let line = "";
-    for (const word of text.trim().split(/\s+/)) {
-      const next = line ? line + " " + word : word;
-      if (line && ctx.measureText(next).width > width - margin * 2) {
-        rows.push({ text: line, size, font });
-        line = word;
-      } else {
-        line = next;
-      }
-    }
-    rows.push({ text: line, size, font });
-  }
-  row("FICHA DE ALMOÇO", 30, true);
-  row(job.eventName, 20);
-  row(job.name, 28, true);
-  if (job.spouse) row("Cônjuge: " + job.spouse, 22);
-  row("Anuidade " + job.year + " · " + number + " de 2", 20);
-  canvas.height = rows.reduce((height, line) => height + line.size + 10, margin * 2);
+  const name = number === 2 && job.spouse?.trim() ? job.spouse : job.name;
+  const nameFont = "bold 42px sans-serif";
+  const eventFont = "bold 23px sans-serif";
+  const names = wrapText(ctx, name, nameFont);
+  const event = wrapText(ctx, job.eventName, eventFont);
+  const nameHeight = names.length * 47;
+  const eventHeight = event.length * 28;
+  const top = 8;
+  const bottom = top + Math.max(frameHeight, 294 + nameHeight + eventHeight);
+  canvas.height = bottom + 18;
+
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, width, canvas.height);
   ctx.fillStyle = "#000";
+  ctx.strokeStyle = "#000";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  let y = margin;
-  for (const line of rows) {
-    ctx.font = line.font;
-    ctx.fillText(line.text, width / 2, y + line.size / 2 + 3, width - margin * 2);
-    y += line.size + 10;
-  }
-  ctx.fillRect(margin, canvas.height - 6, width - margin * 2, 2);
+  const text = (value, y, font) => {
+    ctx.font = font;
+    ctx.fillText(value, width / 2, y, innerWidth);
+  };
+
+  drawFrame(ctx, top, bottom);
+  text("FICHA DE ALMOÇO", top + 39, "bold 36px sans-serif");
+  ctx.fillRect(26, top + 66, innerWidth, 2);
+  const nameTop = bottom - 68 - eventHeight - nameHeight;
+  drawMealIcon(ctx, (top + 68 + nameTop) / 2);
+  names.forEach((line, i) => text(line, nameTop + 24 + i * 47, nameFont));
+  event.forEach((line, i) => text(line, nameTop + nameHeight + 15 + i * 28, eventFont));
+  ctx.fillRect(26, bottom - 54, innerWidth, 2);
+  text("Anuidade " + job.year + " · " + number + " de 2", bottom - 27, "bold 24px sans-serif");
   return canvas.toDataURL("image/png").split(",")[1];
 }
 

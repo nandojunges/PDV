@@ -20,6 +20,8 @@ export default function Fichas({visible,voltar}){
  const [lastResult,setLastResult]=useState('');
  const [showCode,setShowCode]=useState(false),[needsPairing,setNeedsPairing]=useState(false);
  const manualConfirmation=useRef(false);
+ const ticketScreen=useRef(visible);
+ useEffect(()=>{ticketScreen.current=visible},[visible]);
  useEffect(()=>{manualConfirmation.current=visible&&manual},[visible,manual]);
  useEffect(()=>{
   if(Capacitor.getPlatform()!=='android'){setMessage('Abra esta tela no aplicativo Android da Sunmi.');return}
@@ -41,7 +43,8 @@ export default function Fichas({visible,voltar}){
    return reply;
   };
   async function poll(){
-   let delay=3500;
+   // A tela dedicada consulta com mais frequência. Cada consulta termina antes da próxima.
+   let delay=document.hidden?3500:ticketScreen.current?800:1800;
    try{
     let record=JSON.parse(localStorage.getItem(journal)||'null');
     if(!record){

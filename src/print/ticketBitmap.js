@@ -110,7 +110,7 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawFrame(ctx, topY, bottomY) {
+export function drawFrame(ctx, topY, bottomY) {
   // desenha uma borda arredondada em volta do ticket “principal”
   const x = FRAME_INSET;
   const y = topY;
