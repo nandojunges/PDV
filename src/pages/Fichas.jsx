@@ -26,7 +26,7 @@ export default function Fichas({visible,voltar}){
  useEffect(()=>{manualConfirmation.current=visible&&manual},[visible,manual]);
  useEffect(()=>{
   if(Capacitor.getPlatform()!=='android'){setMessage('Abra esta tela no aplicativo Android da Sunmi.');return}
-  let stopped=false,timer,askedUsb=false,approveUsb=false,routeHint='';
+  let stopped=false,timer,askedUsb=false,approveUsb=false,routeHint='',failures=0;
   // Pré-aquece a arte do bilhete sem usar internet nem aguardar o primeiro sócio.
   prepareMealTemplate().catch(()=>{});
   transport.keepAwake({enabled:true}).catch(()=>{});
@@ -47,7 +47,7 @@ export default function Fichas({visible,voltar}){
   };
   async function poll(){
    // A tela dedicada consulta com mais frequência. Cada consulta termina antes da próxima.
-   let delay=document.hidden?2000:routeHint==='USB'?250:ticketScreen.current?800:1200;
+   let delay=document.hidden?1500:routeHint==='USB'?100:ticketScreen.current?450:850;
    try{
     let record=JSON.parse(localStorage.getItem(journal)||'null');
     if(!record){
@@ -56,10 +56,11 @@ export default function Fichas({visible,voltar}){
     }
     if(record.stage==='claim'){
      const {job,reset,transport:route}=await send({action:'claim',request:record.request,supportsYear:true});
+     failures=0;
      if(stopped)return;
      routeHint=route||'';
      // USB mantém uma consulta longa no computador; reduz apenas o intervalo entre elas.
-     delay=document.hidden?2000:routeHint==='USB'?250:ticketScreen.current?800:1200;
+     delay=document.hidden?1500:routeHint==='USB'?100:ticketScreen.current?450:850;
      const connection=route==='USB'?'USB conectado':'Conectada pela rede';
      setConnected(true);setMessage(job?connection:connection+' · aguardando fichas');
      if(!job){if(reset)localStorage.removeItem(journal);return}
@@ -67,7 +68,9 @@ export default function Fichas({visible,voltar}){
      record={...record,id:job.id,stage:'printing',name:job.name};
      localStorage.setItem(journal,JSON.stringify(record));
      try{
+      const printStart=performance.now();
       await withPrinter(()=>printMemberMealTickets(SunmiWoyou,job));
+      record.printMs=Math.round(performance.now()-printStart);
       const manual=manualConfirmation.current;
       if(manual&&!window.confirm('As duas fichas de '+job.name+' saíram legíveis?')){
        throw Error('Operador não confirmou as duas fichas.');
@@ -80,9 +83,9 @@ export default function Fichas({visible,voltar}){
     }
     record.stage='finish';localStorage.setItem(journal,JSON.stringify(record));
     await send({action:'finish',id:record.id,request:record.request,status:record.status,detail:record.detail});
-    localStorage.removeItem(journal);delay=0;
-    if(!stopped)setLastResult(record.name+' · '+(record.status==='printed'?(record.detail||'Duas fichas enviadas.'):(record.detail||'Confira o papel.')));
-   }catch(e){delay=6500;if(!stopped){setConnected(false);setMessage(e.message||'Aguardando conexão')}}
+    localStorage.removeItem(journal);delay=0;failures=0;
+    if(!stopped)setLastResult(record.name+' · '+(record.status==='printed'?(record.detail||'Duas fichas enviadas.')+(Number.isFinite(record.printMs)?' · '+(record.printMs/1000).toFixed(2)+' s na impressora':''):(record.detail||'Confira o papel.')));
+   }catch(e){delay=Math.min(6500,1250*2**Math.min(failures++,3));if(!stopped){setConnected(false);setMessage(e.message||'Aguardando conexão')}}
    finally{if(!stopped){setBusy(false);timer=setTimeout(poll,delay)}}
   }
   timer=setTimeout(poll,0);return ()=>{stopped=true;clearTimeout(timer);transport.keepAwake({enabled:false}).catch(()=>{})};
