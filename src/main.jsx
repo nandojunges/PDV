@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./app/App.jsx";
+import { preloadProductIcons } from "./components/ProductIcon";
 import "./styles/base.css";
 import "./styles/pos.css";
 
@@ -25,3 +26,10 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <App />
   </React.StrictMode>
 );
+
+// Do not compete with first paint or block the first interaction.
+if (typeof window.requestIdleCallback === "function") {
+  window.requestIdleCallback(preloadProductIcons, { timeout: 1500 });
+} else {
+  window.setTimeout(preloadProductIcons, 400);
+}
