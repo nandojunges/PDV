@@ -488,3 +488,6 @@ html { scroll-padding-top: var(--sticky-offset, 140px); }
 .pin-dialog h2,.pin-dialog p{margin:0}.pin-dialog h2{font-size:19px}.pin-dialog label{font-size:13px;font-weight:650}
 .pin-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pin-error{color:#b91c1c;font-size:13px}
+
+/* Keep touch scrolling while avoiding unnecessary double-tap handling on controls. */
+.low-performance .pdv-shell button { touch-action: manipulation; }
