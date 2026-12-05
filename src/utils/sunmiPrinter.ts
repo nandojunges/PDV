@@ -30,6 +30,10 @@ export function withPrinter<T>(operation: () => Promise<T>): Promise<T> {
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+function verifyPrinterResult(result: { ok: boolean; error?: string } | undefined, message: string) {
+  if (!result?.ok) throw new Error(result?.error ? `${message}: ${result.error}` : message);
+}
+
 // ==================== FUNÇÃO PRINCIPAL ====================
 
 /**
@@ -62,14 +66,14 @@ async function imprimirTextoAgora(texto: string): Promise<PrintResult> {
     await sleep(200);
     
     // 2. Inicializa
-    await SunmiWoyou.initPrinter();
+    verifyPrinterResult(await SunmiWoyou.initPrinter(), "Falha ao inicializar a impressora");
     await sleep(200);
     
     // 3. Imprime
-    await SunmiWoyou.printText({ text: texto + "\n\n" });
+    verifyPrinterResult(await SunmiWoyou.printText({ text: texto + "\n\n" }), "Falha ao enviar o texto; confira o papel");
     
     // 4. Finaliza
-    await SunmiWoyou.lineWrap({ lines: 3 });
+    verifyPrinterResult(await SunmiWoyou.lineWrap({ lines: 3 }), "Falha no avanço do papel; confira a impressão");
     
     return { ok: true };
     
@@ -110,14 +114,14 @@ async function imprimirBitmapAgora(base64: string): Promise<PrintResult> {
     await sleep(200);
     
     // 2. Inicializa
-    await SunmiWoyou.initPrinter();
+    verifyPrinterResult(await SunmiWoyou.initPrinter(), "Falha ao inicializar a impressora");
     await sleep(200);
     
     // 3. Imprime o bitmap
-    await SunmiWoyou.printBitmap({ base64 });
+    verifyPrinterResult(await SunmiWoyou.printBitmap({ base64 }), "Falha ao enviar a ficha; confira o papel");
     
     // 4. Finaliza
-    await SunmiWoyou.lineWrap({ lines: 2 });
+    verifyPrinterResult(await SunmiWoyou.lineWrap({ lines: 2 }), "Falha no avanço do papel; confira a impressão");
     
     return { ok: true };
     
