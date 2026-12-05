@@ -137,10 +137,13 @@ export default function App() {
   const readOnlyWizard = caixaAberto;
   const eventoTela = useMemo(() => hasEventoAberto ? { ...evento, produtos, caixaAberto } : null,
     [evento, produtos, caixaAberto, hasEventoAberto]);
-  const allowedTabs = useMemo(
+  const eventTabs = useMemo(
     () => getAllowedTabs(flowState, evento, hasEventoAberto),
     [flowState, evento, hasEventoAberto]
   );
+  // A configuração da impressora da diretoria também pode ser aberta durante o preparo dos produtos.
+  const eventSettingsAvailable = eventTabs.includes("ajustes");
+  const allowedTabs = useMemo(() => eventTabs.includes("ajustes") ? eventTabs : [...eventTabs, "ajustes"], [eventTabs]);
   const lastFlowStateRef = useRef(flowState);
 
   useEffect(() => {
@@ -185,7 +188,7 @@ export default function App() {
 
   const getTabBlockReason = useCallback((flowValue, targetTab) => {
     if (flowValue === "ITENS_NAO_FINALIZADOS" || flowValue === "EVENTO_ABERTO_SEM_PRODUTOS") {
-      if (targetTab === "ajustes" || targetTab === "caixa" || targetTab === "venda") {
+      if (targetTab === "caixa" || targetTab === "venda") {
         return "Finalize os produtos primeiro.";
       }
     }
@@ -343,8 +346,6 @@ export default function App() {
         )}
         {tab === "evento" && (
           <Suspense fallback={loadingFallback}>
-            <>
-            <Button onClick={() => setFichas(true)}>Fichas de almoço dos sócios</Button>
             <Evento
               evento={eventoTela}
               abrirEvento={abrirEvento}
@@ -360,7 +361,7 @@ export default function App() {
               ajustes={ajustes}
               setAjustes={setAjustes}
               setTab={goToTab}
-            /></>
+            />
           </Suspense>
         )}
 
@@ -445,29 +446,36 @@ export default function App() {
         )}
 
         {tab === "ajustes" && (
-          <Suspense fallback={loadingFallback}>
-            <Ajustes
-              ajustes={ajustes}
-              setAjustes={setAjustes}
-              hasEventoAberto={hasEventoAberto}
-              readOnly={false}
-              onSalvar={() => {
-                const deveAvancarParaCaixa = !caixaAberto && !evento?.ajustesConfirmados;
-                setEvento((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        ajustesSalvos: true,
-                        ajustesConfirmados: true,
-                      }
-                    : prev
-                );
-                if (deveAvancarParaCaixa) {
-                  goToTab("caixa");
-                }
-              }}
-            />
-          </Suspense>
+          <>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+              <Button small variant="ghost" onClick={() => setFichas(true)}>Impressora dos sócios</Button>
+            </div>
+            {eventSettingsAvailable ? (
+              <Suspense fallback={loadingFallback}>
+                <Ajustes
+                  ajustes={ajustes}
+                  setAjustes={setAjustes}
+                  hasEventoAberto={hasEventoAberto}
+                  readOnly={false}
+                  onSalvar={() => {
+                    const deveAvancarParaCaixa = !caixaAberto && !evento?.ajustesConfirmados;
+                    setEvento((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            ajustesSalvos: true,
+                            ajustesConfirmados: true,
+                          }
+                        : prev
+                    );
+                    if (deveAvancarParaCaixa) {
+                      goToTab("caixa");
+                    }
+                  }}
+                />
+              </Suspense>
+            ) : <p className="muted">Finalize os produtos para ajustar as fichas de venda.</p>}
+          </>
         )}
       </main>
     </div>

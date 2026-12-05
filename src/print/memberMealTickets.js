@@ -2,7 +2,7 @@ import { drawFrame } from "./ticketBitmap";
 
 const width = 384;
 const innerWidth = width - 52;
-const frameHeight = 400;
+const ticketHeight = 480; // 60 mm a 8 pontos por milímetro, antes do avanço de corte.
 
 function wrapText(ctx, text, font) {
   ctx.font = font;
@@ -67,8 +67,8 @@ function ticketImage(job, number) {
   const nameHeight = names.length * 47;
   const eventHeight = event.length * 28;
   const top = 8;
-  const bottom = top + Math.max(frameHeight, 294 + nameHeight + eventHeight);
-  canvas.height = bottom + 18;
+  const bottom = ticketHeight - 18;
+  canvas.height = ticketHeight;
 
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, width, canvas.height);
@@ -84,10 +84,17 @@ function ticketImage(job, number) {
   drawFrame(ctx, top, bottom);
   text("FICHA DE ALMOÇO", top + 39, "bold 36px sans-serif");
   ctx.fillRect(26, top + 66, innerWidth, 2);
-  const nameTop = bottom - 68 - eventHeight - nameHeight;
+  // Nomes e eventos extensos dividem a mesma área, sem alongar o segundo bilhete.
+  const textHeight = nameHeight + eventHeight;
+  const textBottom = bottom - 68;
+  const nameTop = Math.max(top + 224, textBottom - textHeight);
   drawMealIcon(ctx, (top + 68 + nameTop) / 2);
-  names.forEach((line, i) => text(line, nameTop + 24 + i * 47, nameFont));
-  event.forEach((line, i) => text(line, nameTop + nameHeight + 15 + i * 28, eventFont));
+  ctx.save();
+  ctx.translate(0, nameTop);
+  ctx.scale(1, textHeight ? (textBottom - nameTop) / textHeight : 1);
+  names.forEach((line, i) => text(line, 24 + i * 47, nameFont));
+  event.forEach((line, i) => text(line, nameHeight + 15 + i * 28, eventFont));
+  ctx.restore();
   ctx.fillRect(26, bottom - 54, innerWidth, 2);
   text("Anuidade " + job.year + " · " + number + " de 2", bottom - 27, "bold 24px sans-serif");
   return canvas.toDataURL("image/png").split(",")[1];
@@ -118,7 +125,9 @@ export async function printMemberMealTickets(printer, job) {
       await checked(printer.initPrinter(), "Falha ao inicializar a impressora.");
       await pause(200);
       await checked(printer.printBitmap({ base64 }), "Falha ao enviar a imagem da ficha.");
-      await checked(printer.lineWrap({ lines: 2 }), "Confira o avanço do papel.");
+      // A última ficha precisa ultrapassar o rasgador sem depender da próxima impressão.
+      const feedLines = index === images.length - 1 ? 4 : 2;
+      await checked(printer.lineWrap({ lines: feedLines }), "Confira o avanço do papel.");
     } catch (error) {
       throw Error("Ficha " + (index + 1) + " de 2: " + error.message);
     }

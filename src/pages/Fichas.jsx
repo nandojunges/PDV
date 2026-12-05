@@ -91,5 +91,5 @@ export default function Fichas({visible,voltar}){
   <label><input type="checkbox" disabled={busy} checked={manual} onChange={e=>{
    setManual(e.target.checked);localStorage.setItem('pdv-fichas-manual',e.target.checked?'sim':'não');
   }}/> Confirmar o papel manualmente enquanto esta tela estiver aberta</label>
-  <p>Após vincular, você pode voltar ao PDV. A impressora recebe fichas em qualquer aba enquanto o aplicativo estiver aberto.</p><button disabled={busy} onClick={voltar}>Voltar ao PDV</button></main>;
+  <p>Após vincular, você pode voltar ao PDV. A impressora recebe fichas em qualquer aba enquanto o aplicativo estiver aberto.</p><button disabled={busy} onClick={voltar}>Voltar aos ajustes</button></main>;
 }

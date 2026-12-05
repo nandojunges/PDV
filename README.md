@@ -47,7 +47,7 @@ npx cap open android
 
 ## Fichas de almoço da tesouraria
 
-Abra **Evento → Fichas de almoço dos sócios** na Sunmi para consultar o código da impressora. No computador, abra **Sócios → Vincular Sunmi**, informe o código e deixe **Somente imprimir** selecionado. O vínculo permanece salvo. A opção de evento acrescenta o nome da festa às fichas.
+Abra **Ajustes → Impressora dos sócios** na Sunmi para consultar o código da impressora. No computador, abra **Sócios → Vincular Sunmi**, informe o código e deixe **Somente imprimir** selecionado. O vínculo permanece salvo. A opção de evento acrescenta o nome da festa às fichas.
 
 Com o PDV aberto em qualquer aba, clique no ícone de impressora ao lado da anuidade paga do exercício atual. A Sunmi imprime duas fichas com o nome do sócio e do cônjuge cadastrado. O site guarda o resultado por sócio e exercício e pede um motivo para reimprimir. A emissão pode ocorrer com o caixa aberto ou fechado e não movimenta valores.
 
