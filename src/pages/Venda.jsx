@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState, useCallback, useRef } from "react"
 import Card from "../components/Card";
 import Button from "../components/Button";
 import { fmtBRL, uid } from "../domain/math";
-import { ICONS } from "../domain/icons";
+import IconImg, { uiIconPath } from "../components/ProductIcon";
 import { buildVenda, totalDoCarrinho } from "../domain/pos";
 import { imprimirTexto, imprimirBitmap } from "../utils/sunmiPrinter";
 import { buildTicketBitmapBase64 } from "../print/ticketBitmap";
@@ -21,27 +21,6 @@ const INITIAL_PRODUCT_RENDER_LIMIT = 60;
 const DEV = typeof import.meta !== "undefined" && Boolean(import.meta.env?.DEV);
 
 /* ===================== COMPONENTES AUXILIARES ===================== */
-function IconImg({ iconKey, size = 30 }) {
-  const src = ICONS[iconKey] || "";
-  if (!src) return null;
-  return (
-    <img
-      src={src}
-      alt=""
-      style={{
-        width: size,
-        height: size,
-        objectFit: "contain",
-        display: "block",
-      }}
-      loading="lazy"
-      onError={(e) => {
-        e.currentTarget.style.display = "none";
-      }}
-    />
-  );
-}
-
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function recebeuValorInsuficiente(texto, recebido, total) {
@@ -841,11 +820,14 @@ export default function Venda({
                 disabled={isPrinting}
                 title={p.nome}
               >
-                {p.img ? (
+                {p.img && !p.iconKey ? (
                   <img
-                    src={p.img}
+                    src={p.img.startsWith("/Icons/") ? uiIconPath(p.img) : p.img}
                     alt={p.nome}
-                    loading="lazy"
+                    width={42}
+                    height={42}
+                    loading="eager"
+                    onError={(e) => { if (e.currentTarget.getAttribute("src") !== p.img) e.currentTarget.src = p.img; }}
                     decoding="async"
                     style={{
                       width: 42,
