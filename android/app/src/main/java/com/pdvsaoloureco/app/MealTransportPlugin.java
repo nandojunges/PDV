@@ -70,7 +70,9 @@ public class MealTransportPlugin extends Plugin {
                     bytes.write(chunk,0,count);
                     if (bytes.size()>32768) throw new IOException("Resposta inválida");
                 }
-                return new JSObject(bytes.toString("UTF-8"));
+                JSObject reply = new JSObject(bytes.toString("UTF-8"));
+                reply.put("httpStatus", status);
+                return reply;
             }
         } finally { conn.disconnect(); }
     }

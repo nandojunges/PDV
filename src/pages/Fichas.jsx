@@ -18,6 +18,7 @@ export default function Fichas({visible,voltar}){
  const [manual,setManual]=useState(()=>localStorage.getItem('pdv-fichas-manual')==='sim');
  const [code]=useState(getCode),[message,setMessage]=useState('Aguardando a ponte USB…'),[busy,setBusy]=useState(false);
  const [lastResult,setLastResult]=useState('');
+ const [showCode,setShowCode]=useState(false),[needsPairing,setNeedsPairing]=useState(false);
  const manualConfirmation=useRef(false);
  useEffect(()=>{manualConfirmation.current=visible&&manual},[visible,manual]);
  useEffect(()=>{
@@ -25,8 +26,14 @@ export default function Fichas({visible,voltar}){
   let stopped=false,timer;
   transport.keepAwake({enabled:true}).catch(()=>{});
   const send=async payload=>{
-   const reply=await transport.request({payload:{...payload,code}});
-   if(reply.error)throw Error(reply.error);
+   let reply;
+   try{reply=await transport.request({payload:{...payload,code}})}
+   catch{throw Error('Sunmi desconectada da tesouraria. Confira o cabo e a ponte USB no computador.')}
+   if(reply.error){
+    if(reply.httpStatus===403&&!stopped)setNeedsPairing(true);
+    throw Error(reply.error);
+   }
+   if(!stopped)setNeedsPairing(false);
    return reply;
   };
   async function poll(){
@@ -67,9 +74,11 @@ export default function Fichas({visible,voltar}){
   timer=setTimeout(poll,0);return ()=>{stopped=true;clearTimeout(timer);transport.keepAwake({enabled:false}).catch(()=>{})};
  },[code]);
  if(!visible)return null;
- return <main className="appMain"><h2>Fichas de almoço por USB</h2><p>Em Sócios, selecione Vincular Sunmi e informe este código.</p>
-  <strong style={{fontFamily:'monospace'}}>{code.match(/.{4}/g).join(' ')}</strong>
+ return <main className="appMain"><h2>Fichas de almoço por USB</h2>
   <p role="status">{busy?'Imprimindo…':message}</p>
+  {!needsPairing&&<button type="button" aria-expanded={showCode} onClick={()=>setShowCode(!showCode)}>{showCode?'Ocultar código':'Mostrar código de vínculo'}</button>}
+  {(needsPairing||showCode)&&<div><p>Em Sócios, use este código para vincular a Sunmi.</p>
+   <strong style={{fontFamily:'monospace'}}>{code.match(/.{4}/g).join(' ')}</strong></div>}
   {lastResult&&<p role="status">Último pedido: {lastResult}</p>}
   <label><input type="checkbox" disabled={busy} checked={manual} onChange={e=>{
    setManual(e.target.checked);localStorage.setItem('pdv-fichas-manual',e.target.checked?'sim':'não');
