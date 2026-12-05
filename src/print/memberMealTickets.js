@@ -1,31 +1,42 @@
 import { drawFrame } from "./ticketBitmap";
+import { AMSL_LOGO } from "./amslThermalLogo";
+import { abbreviateMealName } from "./mealName";
 
-const width = 384;
-const innerWidth = width - 52;
-const ticketHeight = 480; // 60 mm a 8 pontos por milímetro, antes do avanço de corte.
-
-function wrapText(ctx, text, font) {
-  ctx.font = font;
-  const lines = [];
-  let current = "";
-  for (const word of String(text ?? "").trim().split(/\s+/)) {
-    const next = current ? current + " " + word : word;
-    if (current && ctx.measureText(next).width > innerWidth) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = next;
-    }
-  }
-  if (current) lines.push(current);
-  return lines;
+const width=384, height=544, frameBottom=456;
+let prepared=null;
+function canvas(){
+ const c=document.createElement("canvas");c.width=width;c.height=height;return c;
 }
-
-// Prato e talheres em traço preto, sem depender da rede ou de imagens coloridas.
-function drawMealIcon(ctx, centerY) {
+function centered(ctx,value,x,y,font,max=332){
+ ctx.font=font;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#000";ctx.fillText(String(value),x,y,max);
+}
+function linesFor(ctx,value,font,max){
+ ctx.font=font;const lines=[];let line="";
+ for(const word of String(value||"").trim().split(/\s+/).filter(Boolean)){
+  const next=line?line+" "+word:word;
+  if(line&&ctx.measureText(next).width>max){lines.push(line);line=word;}else line=next;
+ }
+ if(line)lines.push(line);
+ return lines;
+}
+function nameLines(ctx,raw){
+ const name=String(raw||"").trim().replace(/\s+/g," ");
+ const short=abbreviateMealName(name);
+ const font="bold 30px Arial, sans-serif",max=240;
+ let lines=linesFor(ctx,name,font,max);
+ if(lines.length<=2&&lines.every(l=>ctx.measureText(l).width<=max))return {lines,font};
+ lines=linesFor(ctx,short,font,max);
+ if(lines.length<=2&&lines.every(l=>ctx.measureText(l).width<=max))return {lines,font};
+ const smaller="bold 25px Arial, sans-serif";
+ lines=linesFor(ctx,short,smaller,max);
+ if(lines.length>2)lines=[lines[0],lines.slice(1).join(" ")];
+ return {lines,font:smaller};
+}
+function drawMealIcon(ctx, x, centerY) {
   ctx.save();
-  ctx.translate(width / 2, centerY);
-  ctx.lineWidth = 6;
+  ctx.translate(x, centerY);
+  ctx.scale(0.30, 0.30);
+  ctx.lineWidth = 7;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (const radius of [68, 51]) {
@@ -55,82 +66,73 @@ function drawMealIcon(ctx, centerY) {
   ctx.restore();
 }
 
-function ticketImage(job, number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  const ctx = canvas.getContext("2d");
-  const name = number === 2 && job.spouse?.trim() ? job.spouse : job.name;
-  const nameFont = "bold 42px sans-serif";
-  const eventFont = "bold 23px sans-serif";
-  const names = wrapText(ctx, name, nameFont);
-  const event = wrapText(ctx, job.eventName, eventFont);
-  const nameHeight = names.length * 47;
-  const eventHeight = event.length * 28;
-  const top = 8;
-  const bottom = ticketHeight - 18;
-  canvas.height = ticketHeight;
-
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, width, canvas.height);
-  ctx.fillStyle = "#000";
-  ctx.strokeStyle = "#000";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const text = (value, y, font) => {
-    ctx.font = font;
-    ctx.fillText(value, width / 2, y, innerWidth);
-  };
-
-  drawFrame(ctx, top, bottom);
-  text("FICHA DE ALMOÇO", top + 39, "bold 36px sans-serif");
-  ctx.fillRect(26, top + 66, innerWidth, 2);
-  // Nomes e eventos extensos dividem a mesma área, sem alongar o segundo bilhete.
-  const textHeight = nameHeight + eventHeight;
-  const textBottom = bottom - 68;
-  const nameTop = Math.max(top + 224, textBottom - textHeight);
-  drawMealIcon(ctx, (top + 68 + nameTop) / 2);
-  ctx.save();
-  ctx.translate(0, nameTop);
-  ctx.scale(1, textHeight ? (textBottom - nameTop) / textHeight : 1);
-  names.forEach((line, i) => text(line, 24 + i * 47, nameFont));
-  event.forEach((line, i) => text(line, nameHeight + 15 + i * 28, eventFont));
-  ctx.restore();
-  ctx.fillRect(26, bottom - 54, innerWidth, 2);
-  text("Anuidade " + job.year + " · " + number + " de 2", bottom - 27, "bold 24px sans-serif");
-  return canvas.toDataURL("image/png").split(",")[1];
+// O sorriso é desenhado como glifo monocromático. Não depende da fonte emoji do Android.
+function smile(ctx,x,y){
+ ctx.save();ctx.translate(x,y);ctx.strokeStyle="#000";ctx.fillStyle="#000";ctx.lineWidth=1.8;ctx.lineCap="round";
+ ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.stroke();
+ for(const side of [-1,1]){ctx.beginPath();ctx.arc(side*4.3,-3.2,3.2,Math.PI*1.12,Math.PI*1.88);ctx.stroke();}
+ ctx.beginPath();ctx.moveTo(-7,2);ctx.lineTo(7,2);ctx.quadraticCurveTo(5,9,0,9);ctx.quadraticCurveTo(-5,9,-7,2);ctx.closePath();ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-6,5);ctx.lineTo(6,5);ctx.moveTo(-2,2);ctx.lineTo(-2,5);ctx.moveTo(2,2);ctx.lineTo(2,5);ctx.stroke();ctx.restore();
 }
-
-const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-async function checked(operation, message, timeout = 10000) {
-  let timer;
-  try {
-    const result = await Promise.race([
-      operation,
-      new Promise((_, reject) => { timer = setTimeout(() => reject(Error(message)), timeout); }),
-    ]);
-    if (!result?.ok) throw Error(result?.error || message);
-  } finally {
-    clearTimeout(timer);
-  }
+function logoImage(){
+ return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("Logo local indisponível."));img.src=AMSL_LOGO;});
 }
-
-// Chamado dentro da fila compartilhada da impressora. Um erro interrompe o par.
-export async function printMemberMealTickets(printer, job) {
-  const images = [ticketImage(job, 1), ticketImage(job, 2)];
-  for (const [index, base64] of images.entries()) {
-    try {
-      await checked(printer.connect(), "Sem conexão com a impressora.", 5000);
-      await pause(200);
-      await checked(printer.initPrinter(), "Falha ao inicializar a impressora.");
-      await pause(200);
-      await checked(printer.printBitmap({ base64 }), "Falha ao enviar a imagem da ficha.");
-      // A última ficha precisa ultrapassar o rasgador sem depender da próxima impressão.
-      const feedLines = index === images.length - 1 ? 4 : 2;
-      await checked(printer.lineWrap({ lines: feedLines }), "Confira o avanço do papel.");
-    } catch (error) {
-      throw Error("Ficha " + (index + 1) + " de 2: " + error.message);
-    }
-    if (index === 0) await pause(200);
+// Carrega o logo local e desenha a arte fixa apenas uma vez por sessão.
+export function prepareMealTemplate(){
+ if(!prepared)prepared=logoImage().then(img=>{
+  const c=canvas(),ctx=c.getContext("2d");
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,width,height);ctx.fillStyle="#000";ctx.strokeStyle="#000";
+  drawFrame(ctx,8,frameBottom);
+  centered(ctx,"FICHA DE ALMOÇO",192,31,"bold 29px Arial, sans-serif");
+  ctx.fillRect(24,53,336,2);
+  ctx.imageSmoothingEnabled=false;ctx.drawImage(img,84,64,216,216);
+  ctx.fillRect(24,290,336,2);
+  drawMealIcon(ctx,63,344);
+  ctx.fillRect(24,416,336,2);
+  centered(ctx,"Obrigado por fazer parte",177,481,"bold 21px Arial, sans-serif",305);
+  smile(ctx,319,481);
+  // Linha de corte fora do contorno e após o agradecimento.
+  for(let x=12;x<372;x+=16)ctx.fillRect(x,522,9,2);
+  return c;
+ }).catch(error=>{prepared=null;throw error;});
+ return prepared;
+}
+export async function renderMemberMealPair(job){
+ const background=await prepareMealTemplate();
+ const c=canvas(),ctx=c.getContext("2d");
+ return [1,2].map(number=>{
+  ctx.drawImage(background,0,0);
+  const raw=number===2&&job.spouse?.trim()?job.spouse:job.name;
+  const name=nameLines(ctx,raw),cy=344;
+  name.lines.forEach((line,i)=>centered(ctx,line,226,cy+(i-(name.lines.length-1)/2)*35,name.font,240));
+  const eventFont="bold 19px Arial, sans-serif";
+  const event=linesFor(ctx,job.eventName,eventFont,330);
+  if(event.length>2)event.splice(1,event.length-1,event.slice(1).join(" "));
+  event.forEach((line,i)=>centered(ctx,line,192,390+(i-(event.length-1)/2)*21,eventFont,330));
+  centered(ctx,"Anuidade "+job.year+" · "+number+" de 2",192,436,"bold 22px Arial, sans-serif");
+  return c.toDataURL("image/png").split(",")[1];
+ });
+}
+async function checked(operation,message,timeout=10000){
+ let timer;
+ try{
+  const result=await Promise.race([operation,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),timeout);})]);
+  if(!result?.ok)throw Error(result?.error||message);
+ }finally{clearTimeout(timer);}
+}
+// A fila compartilhada mantém vendas e fichas isoladas. O par usa uma única
+// conexão e inicialização, sem esperas artificiais entre os dois bitmaps.
+export async function printMemberMealTickets(printer,job){
+ const images=await renderMemberMealPair(job);
+ let stage="Preparação";
+ try{
+  await checked(printer.connect(),"Sem conexão com a impressora.",5000);
+  await checked(printer.initPrinter(),"Falha ao inicializar a impressora.");
+  for(const [index,base64] of images.entries()){
+   stage="Ficha "+(index+1)+" de 2";
+   await checked(printer.printBitmap({base64}),"Falha ao enviar a imagem.");
   }
+  stage="Avanço do papel";
+  await checked(printer.lineWrap({lines:4}),"Confira o avanço do papel.");
+ }catch(error){throw Error(stage+": "+error.message);}
 }
