@@ -12,7 +12,7 @@ function shouldUseLowPerformanceMode() {
   const smallScreen = window.innerWidth <= 900;
   const lowMemory = typeof navigator?.deviceMemory === "number" && navigator.deviceMemory <= 4;
   const fewCores = typeof navigator?.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 4;
-  return (isAndroid && isTouch && smallScreen) || lowMemory || fewCores;
+  return (isAndroid && smallScreen) || (isTouch && smallScreen && lowMemory) || lowMemory || fewCores;
 }
 
 if (shouldUseLowPerformanceMode()) {

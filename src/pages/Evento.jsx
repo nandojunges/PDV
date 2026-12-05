@@ -3,15 +3,7 @@ import { confirmarSenhaAcao } from "../domain/security";
 import React, { useMemo, useState, useEffect } from "react";
 import { loadJSON, saveJSON } from "../storage/storage";
 import { LS_KEYS } from "../storage/keys";
-import { imprimirTexto } from "../utils/sunmiPrinter";
-import {
-  REPORT_LINE_WIDTH,
-  REPORT_SEPARATOR,
-  centerText,
-  formatRow,
-  formatSectionTitle,
-  joinLines,
-} from "../services/reportText";
+import { printFinancialReport } from "../print/financialReport";
 
 const SENHA_EXCLUIR = "123456";
 const SENHA_HISTORICO = "123456";
@@ -456,7 +448,8 @@ export default function Evento({
   }
 
   function usarItensDoEvento(ev) {
-    if (eventoAberto && !confirmarSenhaAcao({ acao:"copiar itens para este evento" })) return;
+    const ofertaJaFinalizada = Boolean(evento?.itensFinalizados || evento?.produtosConfirmados || readOnly);
+    if (eventoAberto && ofertaJaFinalizada && !confirmarSenhaAcao({ acao:"copiar itens para este evento" })) return;
 
     const itensModelo = montarProdutosModelo(ev?.nome);
     if (itensModelo.length === 0) {
@@ -465,12 +458,12 @@ export default function Evento({
     }
 
     const itensAtuais = Array.isArray(produtosEvento) ? produtosEvento : [];
-    if (!eventoBloqueado && itensAtuais.length > 0) {
+    if (!ofertaJaFinalizada && itensAtuais.length > 0) {
       const substituir = window.confirm("Substituir itens atuais pelos itens deste evento?");
       if (!substituir) return;
     }
 
-    const oferta = eventoBloqueado ? [...itensAtuais, ...itensModelo.filter(item =>
+    const oferta = ofertaJaFinalizada ? [...itensAtuais, ...itensModelo.filter(item =>
       !itensAtuais.some(atual => atual.varKey === item.varKey || (atual.nome === item.nome && atual.tipo === item.tipo && atual.comboQtd === item.comboQtd))
     )] : itensModelo;
     const aplicarItens = () => {
@@ -481,10 +474,10 @@ export default function Evento({
             ? {
                 ...prev,
                 produtos: oferta,
-                itensFinalizados: eventoBloqueado,
-                produtosConfirmados: eventoBloqueado,
-                ajustesSalvos: eventoBloqueado,
-                ajustesConfirmados: eventoBloqueado,
+                itensFinalizados: ofertaJaFinalizada,
+                produtosConfirmados: ofertaJaFinalizada,
+                ajustesSalvos: prev.ajustesSalvos,
+                ajustesConfirmados: prev.ajustesConfirmados,
               }
             : prev
         );
@@ -656,70 +649,22 @@ export default function Evento({
 
   async function imprimirResumoCaixa(resumoCaixa) {
     if (!resumoCaixa) return;
-
-    const periodo = resumoCaixa.resumo.primeira
-      ? `${toBRDateTime(resumoCaixa.resumo.primeira)} → ${toBRDateTime(resumoCaixa.resumo.ultima)}`
-      : resumoCaixa.abertoEm || resumoCaixa.encerradoEm
-        ? `${toBRDateTime(resumoCaixa.abertoEm || resumoCaixa.encerradoEm)} → ${toBRDateTime(resumoCaixa.encerradoEm || resumoCaixa.abertoEm)}`
-        : "Sem vendas registradas.";
-
-    const impressoEm = toBRDateTime(new Date().toISOString());
-    const lines = [];
-
-    lines.push(centerText(String(resumoCaixa.nome || "").trim(), REPORT_LINE_WIDTH));
-    lines.push(periodo);
-    if (resumoCaixa.encerradoEm) {
-      lines.push(`Encerrado em: ${toBRDateTime(resumoCaixa.encerradoEm)}`);
-    }
-    lines.push(REPORT_SEPARATOR);
-
-    lines.push(formatSectionTitle("Totais"));
-    lines.push(...formatRow("Total vendido", fmtBRL(resumoCaixa.resumo.total || 0)));
-    lines.push(...formatRow("Dinheiro", fmtBRL(resumoCaixa.resumo.porPagamento.dinheiro || 0)));
-    lines.push(...formatRow("Pix", fmtBRL(resumoCaixa.resumo.porPagamento.pix || 0)));
-    lines.push(...formatRow("Cartão", fmtBRL(resumoCaixa.resumo.porPagamento.cartao || 0)));
-
-    if (resumoCaixa.caixaAtual) {
-      lines.push(...formatRow("Abertura", fmtBRL(resumoCaixa.abertura || 0)));
-      lines.push(
-        ...formatRow(
-          "Saldo esperado (dinheiro)",
-          fmtBRL(resumoCaixa.saldoDinheiroEsperado || 0)
-        )
-      );
-    } else {
-      lines.push(...formatRow("Abertura", "-"));
-      lines.push(...formatRow("Saldo esperado (dinheiro)", "-"));
-    }
-
-    lines.push(REPORT_SEPARATOR);
-
-    lines.push(formatSectionTitle("Itens do evento"));
-    if (resumoCaixa.itensResumo && resumoCaixa.itensResumo.length > 0) {
-      resumoCaixa.itensResumo.forEach((item) => {
-        const precoTexto = item.preco == null ? "" : ` @ ${fmtBRL(item.preco)}`;
-        const label = `${item.nome}${precoTexto} x${Number(item.qtd || 0)}`;
-        lines.push(...formatRow(label, fmtBRL(item.total || 0)));
-      });
-    } else {
-      lines.push("Nenhum item registrado.");
-    }
-
-    lines.push(
-      ...formatRow("Total geral (itens)", fmtBRL(resumoCaixa.itensTotais?.totalItens || 0))
-    );
-    lines.push(REPORT_SEPARATOR);
-    lines.push(`Impresso em: ${impressoEm}`);
-    lines.push(centerText("FIM DO RELATÓRIO", REPORT_LINE_WIDTH));
-
-    const texto = joinLines(lines);
-
+    const historico=encerradosMap.get(resumoCaixa.nome)?.fechamento;
+    const periodo=resumoCaixa.resumo.primeira?toBRDateTime(resumoCaixa.resumo.primeira)+" a "+toBRDateTime(resumoCaixa.resumo.ultima):"Sem vendas registradas.";
     try {
-      // ✅ CORRETO: imprime pelo driver Sunmi
-      await imprimirTexto(texto);
-    } catch (error) {
-      alert(`Não foi possível imprimir o relatório. (${error?.message || "erro desconhecido"})`);
-    }
+      const result=await printFinancialReport({
+        title:historico?"FECHAMENTO DE CAIXA":"RELATÓRIO DE VENDAS",
+        eventName:resumoCaixa.nome,openedAt:historico?.abertoEm||resumoCaixa.abertoEm,closedAt:historico?.fechadoEm||resumoCaixa.encerradoEm,period:periodo,
+        opening:historico?.abertura??(resumoCaixa.caixaAtual?resumoCaixa.abertura:null),
+        sales:historico?.totalVendidoGeral??resumoCaixa.resumo.total,
+        payments:historico?.pagamentosGeral||resumoCaixa.resumo.porPagamento,
+        withdrawalTotal:historico?.totalSangrias??(resumoCaixa.caixaAtual?resumoCaixa.sangrias:null),
+        withdrawals:historico?.sangrias||[],reinforcement:resumoCaixa.caixaAtual?resumoCaixa.reforcos:null,
+        cashBalance:historico?.saldoDinheiroFinal??(resumoCaixa.caixaAtual?resumoCaixa.saldoDinheiroEsperado:null),
+        items:resumoCaixa.itensResumo,itemTotal:resumoCaixa.itensTotais?.totalItens
+      });
+      if(!result.ok)throw Error(result.error);
+    }catch(error){alert("Não foi possível imprimir o relatório. "+(error?.message||""));}
   }
 
   function pedirExcluir(ev) {

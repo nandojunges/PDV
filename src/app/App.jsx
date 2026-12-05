@@ -25,6 +25,7 @@ import { loadJSON, saveJSON } from "../storage/storage";
 import { ensureMigrations } from "../storage/migrate";
 import { resumoFinanceiroPorEvento } from "../domain/pos";
 import { getAllowedTabs, getFlowState, getEncerradoMeta } from "../domain/eventoFlow";
+import { ofertaProtegida } from "../domain/productChanges";
 
 export default function App() {
   useEffect(() => {
@@ -42,6 +43,15 @@ export default function App() {
   }
 
   const [fichas, setFichas] = useState(false);
+  const [fichasPinOpen, setFichasPinOpen] = useState(false);
+  const [fichasPin, setFichasPin] = useState("");
+  const [fichasPinError, setFichasPinError] = useState(false);
+  function abrirAcessoFichas() { setFichasPin(""); setFichasPinError(false); setFichasPinOpen(true); }
+  function confirmarAcessoFichas(e) {
+    e.preventDefault();
+    if (fichasPin !== "12345678") { setFichasPinError(true); return; }
+    setFichasPin(""); setFichasPinOpen(false); setFichas(true);
+  }
   const [tab, setTab] = useState("evento");
   const [tabNotice, setTabNotice] = useState("");
   const [etapaAtual, setEtapaAtual] = useState("evento");
@@ -325,7 +335,14 @@ export default function App() {
           <Fichas visible={fichas} voltar={() => setFichas(false)} />
         </Suspense>
       )}
-    <div hidden={fichas} style={{ minHeight: "100vh", background: "#f5f6f8" }}>
+      {fichasPinOpen && <div className="pin-overlay"><form className="pin-dialog" onSubmit={confirmarAcessoFichas} role="dialog" aria-modal="true" aria-label="Acesso à impressora dos sócios">
+        <h2>Área restrita</h2><p className="muted">Informe a senha da impressora dos sócios.</p>
+        <label htmlFor="fichas-pin">Senha de acesso</label>
+        <input id="fichas-pin" className="input" autoFocus type="password" inputMode="numeric" autoComplete="off" maxLength={8} value={fichasPin} onChange={e=>{setFichasPin(e.target.value.replace(/\D/g,"").slice(0,8));setFichasPinError(false)}} />
+        {fichasPinError && <p className="pin-error" role="alert">Senha incorreta.</p>}
+        <div className="pin-actions"><button type="button" className="btn" onClick={()=>{setFichasPin("");setFichasPinOpen(false)}}>Cancelar</button><button type="submit" className="btn primary" disabled={fichasPin.length!==8}>Entrar</button></div>
+      </form></div>}
+    <div hidden={fichas} className="pdv-shell" style={{ minHeight: "100vh", background: "#f5f7f9" }}>
       <TopBar
         tab={tab}
         onTabClick={handleTabClick}
@@ -372,18 +389,20 @@ export default function App() {
               setProdutos={setProdutos}
               setTab={goToTab}
               readOnly={!hasEventoAberto}
-              senhaObrigatoria={hasEventoAberto}
+              senhaObrigatoria={ofertaProtegida(evento, caixaAberto)}
               vendasEvento={vendasEvento}
               itensFinalizados={Boolean(evento?.itensFinalizados)}
-              onSalvarOfertaDoEvento={(novosProdutos) =>
+              onSalvarOfertaDoEvento={(novosProdutos) => {
+                const oferta = Array.isArray(novosProdutos) ? novosProdutos : [];
+                setProdutos(oferta);
                 setEvento((prev) => ({
                   ...prev,
-                  produtos: Array.isArray(novosProdutos) ? novosProdutos : [],
+                  produtos: oferta,
                   itensFinalizados: true,
                   produtosConfirmados: true,
                   ajustesConfirmados: caixaAberto || prev?.ajustesConfirmados,
-                }))
-              }
+                }));
+              }}
               onFinalizarItens={() => {
                 goToTab(caixaAberto ? "venda" : "ajustes");
               }}
@@ -448,7 +467,7 @@ export default function App() {
         {tab === "ajustes" && (
           <>
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-              <Button small variant="ghost" onClick={() => setFichas(true)}>Impressora dos sócios</Button>
+              <Button small variant="ghost" onClick={abrirAcessoFichas}>Impressora dos sócios</Button>
             </div>
             {eventSettingsAvailable ? (
               <Suspense fallback={loadingFallback}>

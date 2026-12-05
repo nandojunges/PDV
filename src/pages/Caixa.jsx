@@ -4,20 +4,11 @@ import React, { useMemo, useState } from "react";
 import Card from "../components/Card";
 import Button from "../components/Button";
 import { fmtBRL, toNumBR } from "../domain/math";
-import { imprimirTexto } from "../utils/sunmiPrinter";
-import {
-  REPORT_LINE_WIDTH,
-  REPORT_SEPARATOR,
-  centerText,
-  formatRow,
-  formatSectionTitle,
-  joinLines,
-} from "../services/reportText";
+import { printFinancialReport } from "../print/financialReport";
 import { loadJSON, saveJSON } from "../storage/storage";
 import { LS_KEYS } from "../storage/keys";
 
 /* ===================== CONSTANTES ===================== */
-const REPORT_WIDTH = 32;
 
 /* ===================== HELPERS ===================== */
 function onlyDigits(s) {
@@ -133,78 +124,10 @@ function getDeviceInfo(venda) {
   };
 }
 
-// 🔥 FUNÇÃO CORRIGIDA - RELATÓRIO MAIS LIMPO
-function buildRelatorioText({
-  eventoNome,
-  abertoEm,
-  fechadoEm,
-  abertura,
-  totalVendidoGeral,
-  pagamentosGeral,
-  itensGeral,
-  sangrias,
-  totalSangrias,
-  saldoDinheiroFinal,
-}) {
-  const agora = new Date();
-  const lines = [];
-
-  // 🔥 CABEÇALHO
-  lines.push(centerText("FECHAMENTO DE CAIXA", REPORT_WIDTH));
-  lines.push(centerText(eventoNome || "EVENTO", REPORT_WIDTH));
-  lines.push(REPORT_SEPARATOR);
-  lines.push(`Período: ${formatDateTime(abertoEm)} → ${formatDateTime(fechadoEm)}`);
-  lines.push(REPORT_SEPARATOR);
-
-  // 🔥 RESUMO GERAL (simplificado)
-  lines.push(formatSectionTitle("RESUMO"));
-  lines.push(...formatRow("Abertura", fmtBRL(safeNum(abertura))));
-  lines.push(...formatRow("Total vendido", fmtBRL(safeNum(totalVendidoGeral))));
-  lines.push(REPORT_SEPARATOR);
-
-  // 🔥 PAGAMENTOS (consolidado)
-  lines.push(formatSectionTitle("PAGAMENTOS"));
-  lines.push(...formatRow("Dinheiro", fmtBRL(safeNum(pagamentosGeral?.dinheiro))));
-  lines.push(...formatRow("Pix", fmtBRL(safeNum(pagamentosGeral?.pix))));
-  lines.push(...formatRow("Cartão", fmtBRL(safeNum(pagamentosGeral?.cartao))));
-  lines.push(REPORT_SEPARATOR);
-
-  // 🔥 SANGRIAS
-  lines.push(formatSectionTitle("SANGRIAS"));
-  if (sangrias && sangrias.length > 0) {
-    sangrias.forEach((s, index) => {
-      lines.push(...formatRow(`Sangria ${index + 1}`, fmtBRL(safeNum(s?.valor))));
-    });
-    lines.push(...formatRow("Total sangrias", fmtBRL(safeNum(totalSangrias))));
-    lines.push(...formatRow("Saldo final (dinheiro)", fmtBRL(safeNum(saldoDinheiroFinal))));
-  } else {
-    lines.push("Nenhuma sangria registrada.");
-    lines.push(...formatRow("Saldo final", fmtBRL(safeNum(saldoDinheiroFinal))));
-  }
-  lines.push(REPORT_SEPARATOR);
-
-  // 🔥 ITENS VENDIDOS (apenas uma vez)
-  lines.push(formatSectionTitle("ITENS VENDIDOS"));
-  if (itensGeral && itensGeral.length > 0) {
-    itensGeral.forEach((it) => {
-      lines.push(...formatRow(`${it.nome} x${it.qtd}`, fmtBRL(safeNum(it.total))));
-    });
-  } else {
-    lines.push("Nenhum item registrado.");
-  }
-  lines.push(REPORT_SEPARATOR);
-
-  // 🔥 RODAPÉ
-  lines.push(`Impresso em: ${formatDateTime(agora.toISOString())}`);
-  lines.push(centerText("FIM DO RELATÓRIO", REPORT_WIDTH));
-
-  return joinLines(lines);
+// O mesmo modelo gráfico é usado no fechamento e nas reimpressões.
+function buildFinancialReport(f) {
+ return {title:"FECHAMENTO DE CAIXA",eventName:f.eventoNome,openedAt:f.abertoEm,closedAt:f.fechadoEm,opening:f.abertura,sales:f.totalVendidoGeral,payments:f.pagamentosGeral,items:f.itensGeral,withdrawals:f.sangrias,withdrawalTotal:f.totalSangrias,cashBalance:f.saldoDinheiroFinal};
 }
-
-async function printSunmi(texto) {
-  return imprimirTexto(texto);
-}
-
 export default function Caixa({
   evento = {},
   caixa,
@@ -443,22 +366,8 @@ export default function Caixa({
     }
     onFinalizarCaixa(fechamento);
 
-    // 🔥 IMPRIMIR RELATÓRIO LIMPO
-    const texto = buildRelatorioText({
-      eventoNome,
-      abertoEm: fechamento.abertoEm,
-      fechadoEm: fechamento.fechadoEm,
-      abertura: fechamento.abertura,
-      totalVendidoGeral: fechamento.totalVendidoGeral,
-      pagamentosGeral: fechamento.pagamentosGeral,
-      itensGeral: fechamento.itensGeral,
-      sangrias: fechamento.sangrias,
-      totalSangrias: fechamento.totalSangrias,
-      saldoDinheiroFinal: fechamento.saldoDinheiroFinal,
-    });
-
     try {
-      const result = await printSunmi(texto);
+      const result = await printFinancialReport(buildFinancialReport(fechamento));
       if (!result.ok) throw Error(result.error);
     } catch (error) {
       alert("Caixa encerrado. Confira o relatório no histórico. " + (error?.message || ""));

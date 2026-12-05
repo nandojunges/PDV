@@ -3,6 +3,7 @@ import {Capacitor,registerPlugin} from '@capacitor/core';
 import {SunmiWoyou,withPrinter} from '../utils/sunmiPrinter';
 
 import {printMemberMealTickets} from '../print/memberMealTickets';
+import Button from '../components/Button';
 
 const transport=registerPlugin('MealTransport');
 const journal='pdv-fichas-tentativa',deviceKey='pdv-fichas-codigo';
@@ -17,7 +18,7 @@ function getCode(){
 export default function Fichas({visible,voltar}){
  const [manual,setManual]=useState(()=>localStorage.getItem('pdv-fichas-manual')==='sim');
  const [code]=useState(getCode),[message,setMessage]=useState('Conectando à tesouraria…'),[busy,setBusy]=useState(false);
- const [lastResult,setLastResult]=useState('');
+ const [lastResult,setLastResult]=useState(''),[connected,setConnected]=useState(false);
  const [showCode,setShowCode]=useState(false),[needsPairing,setNeedsPairing]=useState(false);
  const manualConfirmation=useRef(false);
  const ticketScreen=useRef(visible);
@@ -31,7 +32,7 @@ export default function Fichas({visible,voltar}){
    let reply;
    try{reply=await transport.request({payload:{...payload,code,approveUsb}})}
    catch{throw Error('Sunmi desconectada da tesouraria. Confira o Wi-Fi da máquina ou o cabo USB.')}
-   if(reply.usbPair&&!askedUsb&&!stopped){
+   if(reply.usbPair&&!askedUsb&&!stopped&&ticketScreen.current){
     askedUsb=true;approveUsb=window.confirm('Vincular esta Sunmi à tesouraria pelo computador conectado ao cabo USB?');
    }
    if(reply.error){
@@ -44,7 +45,7 @@ export default function Fichas({visible,voltar}){
   };
   async function poll(){
    // A tela dedicada consulta com mais frequência. Cada consulta termina antes da próxima.
-   let delay=document.hidden?3500:ticketScreen.current?800:1800;
+   let delay=document.hidden?4500:ticketScreen.current?1200:2500;
    try{
     let record=JSON.parse(localStorage.getItem(journal)||'null');
     if(!record){
@@ -55,7 +56,7 @@ export default function Fichas({visible,voltar}){
      const {job,reset,transport:route}=await send({action:'claim',request:record.request,supportsYear:true});
      if(stopped)return;
      const connection=route==='USB'?'USB conectado':'Conectada pela rede';
-     setMessage(job?connection:connection+' · aguardando fichas');
+     setConnected(true);setMessage(job?connection:connection+' · aguardando fichas');
      if(!job){if(reset)localStorage.removeItem(journal);return}
      setBusy(true);
      record={...record,id:job.id,stage:'printing',name:job.name};
@@ -76,20 +77,25 @@ export default function Fichas({visible,voltar}){
     await send({action:'finish',id:record.id,request:record.request,status:record.status,detail:record.detail});
     localStorage.removeItem(journal);delay=100;
     if(!stopped)setLastResult(record.name+' · '+(record.status==='printed'?(record.detail||'Duas fichas enviadas.'):(record.detail||'Confira o papel.')));
-   }catch(e){delay=6500;if(!stopped)setMessage(e.message||'Aguardando conexão')}
+   }catch(e){delay=6500;if(!stopped){setConnected(false);setMessage(e.message||'Aguardando conexão')}}
    finally{if(!stopped){setBusy(false);timer=setTimeout(poll,delay)}}
   }
   timer=setTimeout(poll,0);return ()=>{stopped=true;clearTimeout(timer);transport.keepAwake({enabled:false}).catch(()=>{})};
  },[code]);
  if(!visible)return null;
- return <main className="appMain"><h2>Fichas de almoço dos sócios</h2>
-  <p role="status">{busy?'Imprimindo…':message}</p>
-  {!needsPairing&&<button type="button" aria-expanded={showCode} onClick={()=>setShowCode(!showCode)}>{showCode?'Ocultar código':'Mostrar código de vínculo'}</button>}
-  {(needsPairing||showCode)&&<div><p>Em Sócios, use este código para vincular a Sunmi.</p>
-   <strong style={{fontFamily:'monospace'}}>{code.match(/.{4}/g).join(' ')}</strong></div>}
-  {lastResult&&<p role="status">Último pedido: {lastResult}</p>}
-  <label><input type="checkbox" disabled={busy} checked={manual} onChange={e=>{
-   setManual(e.target.checked);localStorage.setItem('pdv-fichas-manual',e.target.checked?'sim':'não');
-  }}/> Confirmar o papel manualmente enquanto esta tela estiver aberta</label>
-  <p>Após vincular, você pode voltar ao PDV. A impressora recebe fichas em qualquer aba enquanto o aplicativo estiver aberto.</p><button disabled={busy} onClick={voltar}>Voltar aos ajustes</button></main>;
+ return <main className="meal-screen">
+  <header className="meal-header"><Button small variant="ghost" disabled={busy} onClick={voltar}>← Voltar</Button><div><small>TESOURARIA</small><h1>Fichas dos sócios</h1></div></header>
+  <section className="meal-card meal-connection">
+   <div className="meal-overline">CONEXÃO</div>
+   <div className="meal-status" role="status"><span className={connected?"meal-dot connected":"meal-dot"}/><strong>{busy?"Imprimindo fichas":connected?"Sunmi conectada":"Aguardando conexão"}</strong></div>
+   <p>{message}</p>
+   <div className="meal-divider"/>
+   <Button small variant="default" aria-expanded={showCode||needsPairing} onClick={()=>setShowCode(v=>!v)}>{showCode||needsPairing?"Ocultar código":"Mostrar código de vínculo"}</Button>
+   {(needsPairing||showCode)&&<div className="meal-code"><small>Informe na aba Sócios da tesouraria</small><strong>{code.match(/.{4}/g).join(" ")}</strong></div>}
+  </section>
+  <section className="meal-card"><div className="meal-overline">ÚLTIMA IMPRESSÃO</div><p className="meal-last" role="status">{lastResult||"Nenhum pedido nesta sessão."}</p></section>
+  <section className="meal-card"><div className="meal-overline">PREFERÊNCIAS</div><label className="meal-check"><input type="checkbox" disabled={busy} checked={manual} onChange={e=>{setManual(e.target.checked);localStorage.setItem("pdv-fichas-manual",e.target.checked?"sim":"não")}}/><span><b>Confirmar saída do papel</b><small>Quando esta tela estiver aberta, confirme as duas fichas manualmente.</small></span></label></section>
+  <p className="meal-hint">A recepção de fichas continua em qualquer aba enquanto o PDV estiver aberto. O cabo USB pode ser usado como transporte quando o computador estiver conectado.</p>
+  <Button variant="primary" disabled={busy} onClick={voltar}>Voltar ao PDV</Button>
+ </main>;
 }

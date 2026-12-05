@@ -2,7 +2,8 @@
 import React, { useMemo, useRef, useState, useEffect } from "react";
 import Card from "../components/Card";
 import { ICONS } from "../domain/icons";
-import { executarComSenha } from "../domain/security";
+import { confirmarSenhaAcao } from "../domain/security";
+import { alteracoesNaOferta } from "../domain/productChanges";
 
 /* ===================== CONSTANTES ===================== */
 const TIPO_OPTIONS = [
@@ -143,7 +144,7 @@ function IconImg({ iconKey, size = 42 }) {
 /* ===================== COMPONENTE PRINCIPAL ===================== */
 export default function Produtos({
   produtos = [],
-  setProdutos = () => {},
+  setProdutos: persistirProdutos = () => {},
   onSalvarOfertaDoEvento,
   onFinalizarItens,
   readOnly = false,
@@ -152,6 +153,15 @@ export default function Produtos({
   itensFinalizados = false,
 }) {
   // ==================== ESTADOS ====================
+  const [rascunho, setRascunho] = useState(null);
+  const protegerOferta = Boolean(senhaObrigatoria);
+  const ofertaVisivel = protegerOferta && rascunho !== null ? rascunho : produtos;
+  const alterada = protegerOferta && rascunho !== null && alteracoesNaOferta(produtos, rascunho);
+  const setProdutos = (update) => {
+    if (!protegerOferta) { persistirProdutos(update); return; }
+    // Após a finalização, a lista de vendas só recebe os itens quando o responsável salva.
+    setRascunho(prev => typeof update === "function" ? update(prev ?? produtos) : update);
+  };
   const [nome, setNome] = useState("");
   const [precoDigits, setPrecoDigits] = useState("");
   const [tipo, setTipo] = useState(TIPO_OPTIONS[0]);
@@ -168,8 +178,8 @@ export default function Produtos({
 
   // ==================== MEMOIZED VALUES ====================
   const itensEvento = useMemo(
-    () => (Array.isArray(produtos) ? produtos : []),
-    [produtos]
+    () => (Array.isArray(ofertaVisivel) ? ofertaVisivel : []),
+    [ofertaVisivel]
   );
 
   const itensEventoOrdenados = useMemo(() => {
@@ -196,7 +206,7 @@ export default function Produtos({
     (tipo?.value !== "combo" || (parseInt(comboQtd, 10) || 0) >= 2);
 
   const bloqueadoEdicao = readOnly;
-  const vendaEmAndamentoComSenha = Boolean(senhaObrigatoria);
+  const vendaEmAndamentoComSenha = protegerOferta;
   const barrilAtual = useMemo(() => {
     const nomeNormalizado = String(nome || "").toLowerCase();
     return nomeNormalizado.includes("barril") || atalhoKey === "barril";
@@ -222,18 +232,12 @@ export default function Produtos({
     priceInput.select();
 
     if (priceField?.scrollIntoView) {
-      priceField.scrollIntoView({ behavior: "smooth", block: "center" });
+      priceField.scrollIntoView({ behavior: document.documentElement.classList.contains("low-performance") ? "auto" : "smooth", block: "center" });
     } else if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: document.documentElement.classList.contains("low-performance") ? "auto" : "smooth" });
     }
 
-    // Reforça o foco depois do scroll, sem depender deste passo para abrir o teclado.
-    window.setTimeout(() => {
-      if (document.activeElement !== priceInput) {
-        priceInput.focus({ preventScroll: true });
-      }
-      priceInput.select();
-    }, 250);
+    // Evita refoco e nova recomposição do teclado em aparelhos mais lentos.
   }
 
   function escolherAtalho(it) {
@@ -253,22 +257,18 @@ export default function Produtos({
     return keyByName || atalhoKey || "";
   }
 
-  function itemFoiVendidoNoEvento(id) {
-    const produtoId = String(id || "");
-    if (!produtoId) return false;
-    return (Array.isArray(vendasEvento) ? vendasEvento : []).some((venda) =>
-      (Array.isArray(venda?.itens) ? venda.itens : []).some(
-        (item) => String(item?.produtoId ?? item?.id ?? "") === produtoId,
-      ),
-    );
-  }
-
-  function executarAcaoSensivel(acao, callback) {
-    if (!vendaEmAndamentoComSenha) {
-      callback();
-      return;
+  const idsVendidos = useMemo(() => {
+    const ids = new Set();
+    for (const venda of vendasEvento || []) for (const item of venda?.itens || []) {
+      const id = String(item?.produtoId ?? item?.id ?? "");
+      if (id) ids.add(id);
     }
-    executarComSenha({ acao, onConfirmar: callback });
+    return ids;
+  }, [vendasEvento]);
+  function itemFoiVendidoNoEvento(id) { return idsVendidos.has(String(id || "")); }
+  function executarAcaoSensivel(_acao, callback) {
+    // Edita somente o rascunho. A confirmação administrativa acontece no salvamento.
+    callback();
   }
 
   function limparTopo() {
@@ -279,11 +279,7 @@ export default function Produtos({
     setAtalhoKey("");
     setEditingId(null);
     
-    setTimeout(() => {
-      if (nomeRef.current && !bloqueadoEdicao) {
-        nomeRef.current.focus();
-      }
-    }, 100);
+    // Não reabre o teclado após inserir um produto; o operador pode selecionar o próximo atalho.
   }
 
   function salvarItemConfirmado() {
@@ -295,37 +291,22 @@ export default function Produtos({
     const iconKey = getIconKeyForItem(nm) || "";
     const barril = barrilAtual || iconKey === "barril";
 
-    setProdutos((prev) => {
-      const arr = Array.isArray(prev) ? prev : [];
-      const idx = editingId
-        ? arr.findIndex((p) => String(p?.id || "") === String(editingId))
-        : arr.findIndex((p) => String(p?.varKey || "") === varKey);
-
-      const payload = {
-        id: idx >= 0 ? arr[idx].id : mkId(),
-        nome: nm,
-        preco: precoNum,
-        ativo: idx >= 0 ? arr[idx]?.ativo !== false : true,
-        tipo: t,
-        comboQtd: qtdCombo,
-        varKey,
-        iconKey,
-        isBarril: barril,
-        precoModo: barril ? "por_litro" : "unitario",
-        atualizadoEm: new Date().toISOString(),
-      };
-
-      if (idx >= 0) {
-        const cp = [...arr];
-        cp[idx] = { ...cp[idx], ...payload };
-        setAviso({ type: "success", message: `✅ "${nm}" atualizado` });
-        return cp;
-      }
-      
-      setAviso({ type: "success", message: `✅ "${nm}" adicionado` });
-      return [...arr, { ...payload, criadoEm: new Date().toISOString() }];
-    });
-
+    const arr = itensEvento;
+    const idx = editingId
+      ? arr.findIndex((p) => String(p?.id || "") === String(editingId))
+      : arr.findIndex((p) => String(p?.varKey || "") === varKey);
+    const payload = {
+      id: idx >= 0 ? arr[idx].id : mkId(),
+      nome: nm,
+      preco: precoNum,
+      ativo: idx >= 0 ? arr[idx]?.ativo !== false : true,
+      tipo: t, comboQtd: qtdCombo, varKey, iconKey, isBarril: barril,
+      precoModo: barril ? "por_litro" : "unitario",
+      atualizadoEm: new Date().toISOString(),
+    };
+    const next = idx >= 0 ? arr.map((p,i)=>i===idx?{...p,...payload}:p) : [...arr,{...payload,criadoEm:new Date().toISOString()}];
+    setProdutos(next);
+    setAviso({ type: "success", message: `"${nm}" ${idx >= 0 ? "atualizado" : "adicionado"}` });
     limparTopo();
   }
 
@@ -620,7 +601,7 @@ export default function Produtos({
       >
         {vendaEmAndamentoComSenha && (
           <div className="badge" style={{ marginBottom: 8, background: "#fef3c7", color: "#92400e", borderColor: "#fde68a" }}>
-            🔒 Evento em andamento
+            🔒 Alterações só entram nas vendas ao salvar
           </div>
         )}
         {itensFinalizados && (
@@ -858,22 +839,22 @@ export default function Produtos({
             Limpar todos
           </button>
 
+          {alterada && <button type="button" style={btnSoft} onClick={()=>{setRascunho(null);limparTopo();setAviso({type:"info",message:"Alterações descartadas."})}}>Descartar alterações</button>}
           {podeFinalizar && (
             <button
               type="button"
               onClick={() => {
-                if (typeof onSalvarOfertaDoEvento === "function") {
-                  onSalvarOfertaDoEvento(itensEventoOrdenados);
-                }
-                if (typeof onFinalizarItens === "function") {
-                  onFinalizarItens();
-                }
+                if (protegerOferta && alterada && !confirmarSenhaAcao({acao:"salvar alterações dos produtos"})) return;
+                if (!protegerOferta || alterada) onSalvarOfertaDoEvento?.(itensEventoOrdenados);
+                setRascunho(null);
+                onFinalizarItens?.();
               }}
               style={btnPrimary}
             >
-              Finalizar itens
+              {protegerOferta ? (alterada ? "Salvar alterações" : "Concluir") : "Finalizar itens"}
             </button>
           )}
+          {alterada && <p className="muted" style={{width:"100%",margin:"3px 0"}}>A lista atual continua nas vendas até você salvar. Sair desta aba descarta o rascunho.</p>}
         </div>
       </Card>
 

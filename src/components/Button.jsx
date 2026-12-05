@@ -73,7 +73,7 @@ export default function Button({
   }
 
   function handleMouseDown(e) {
-    if (disabled) return;
+    if (disabled || document.documentElement.classList.contains("low-performance")) return;
     e.currentTarget.style.transform = "translateY(1px)";
   }
 
@@ -86,7 +86,7 @@ export default function Button({
   }
 
   function handleMouseEnter(e) {
-    if (disabled) return;
+    if (disabled || document.documentElement.classList.contains("low-performance") || window.matchMedia("(hover: none)").matches) return;
 
     // hover refinado por variant
     if (variant === "primary") {
