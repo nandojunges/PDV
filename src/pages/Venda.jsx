@@ -820,7 +820,7 @@ export default function Venda({
                 disabled={isPrinting}
                 title={p.nome}
               >
-                {p.img && !p.iconKey ? (
+                {typeof p.img === "string" && p.img ? (
                   <img
                     src={p.img.startsWith("/Icons/") ? uiIconPath(p.img) : p.img}
                     alt={p.nome}
