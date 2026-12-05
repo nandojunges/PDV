@@ -1,7 +1,7 @@
 // src/pages/Produtos.jsx
 import React, { useMemo, useRef, useState, useEffect } from "react";
 import Card from "../components/Card";
-import { ICONS } from "../domain/icons";
+import IconImg from "../components/ProductIcon";
 import { confirmarSenhaAcao } from "../domain/security";
 import { alteracoesNaOferta } from "../domain/productChanges";
 
@@ -120,26 +120,6 @@ function TipoSelectSafe({ value, onChange, disabled }) {
   );
 }
 
-function IconImg({ iconKey, size = 42 }) {
-  const src = ICONS[iconKey] || "";
-  if (!src) return null;
-  return (
-    <img
-      src={src}
-      alt=""
-      style={{
-        width: size,
-        height: size,
-        objectFit: "contain",
-        display: "block",
-      }}
-      loading="lazy"
-      onError={(e) => {
-        e.currentTarget.style.display = "none";
-      }}
-    />
-  );
-}
 
 /* ===================== COMPONENTE PRINCIPAL ===================== */
 export default function Produtos({
