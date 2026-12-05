@@ -13,12 +13,12 @@ import TopBar from "../components/TopBar";
 import Button from "../components/Button";
 
 const Fichas = lazy(() => import("../pages/Fichas"));
-const Evento = lazy(() => import("../pages/Evento"));
-const Produtos = lazy(() => import("../pages/Produtos"));
-const Venda = lazy(() => import("../pages/Venda"));
-const Caixa = lazy(() => import("../pages/Caixa"));
-const Relatorio = lazy(() => import("../pages/Relatorio"));
-const Ajustes = lazy(() => import("../pages/Ajustes"));
+import Evento from "../pages/Evento";
+import Produtos from "../pages/Produtos";
+import Venda from "../pages/Venda";
+import Caixa from "../pages/Caixa";
+import Relatorio from "../pages/Relatorio";
+import Ajustes from "../pages/Ajustes";
 
 import { LS_KEYS } from "../storage/keys";
 import { loadJSON, saveJSON } from "../storage/storage";
