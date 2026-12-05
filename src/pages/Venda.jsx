@@ -1,5 +1,5 @@
 // src/pages/Venda.jsx
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import Card from "../components/Card";
 import Button from "../components/Button";
 import { fmtBRL, uid } from "../domain/math";
@@ -44,6 +44,10 @@ function IconImg({ iconKey, size = 30 }) {
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function recebeuValorInsuficiente(texto, recebido, total) {
+  return String(texto).trim() !== "" && (!Number.isFinite(recebido) || recebido <= 0 || Math.round(recebido * 100) < Math.round(total * 100));
+}
+
 /* ===================== COMPONENTE PRINCIPAL ===================== */
 export default function Venda({
   evento = {},
@@ -63,6 +67,7 @@ export default function Venda({
   const [pendingSale, setPendingSale] = useState(null);
   const [aviso, setAviso] = useState({ type: "", message: "" });
   const [isPrinting, setIsPrinting] = useState(false);
+  const printingRef = useRef(false);
   const [maxUltimas, setMaxUltimas] = useState(MAX_RECENT_SALES);
   const [productsRenderLimit, setProductsRenderLimit] = useState(INITIAL_PRODUCT_RENDER_LIMIT);
 
@@ -330,10 +335,12 @@ export default function Venda({
         );
       }
 
+      // Todas as fichas deste item têm o mesmo conteúdo; gere o bitmap uma vez.
+      let base64;
       for (let ficha = 0; ficha < totalFichas; ficha += 1) {
         try {
           // 🔥 AGORA PASSA O TAMANHO DA IMAGEM DOS AJUSTES
-          const base64 = await buildTicketBitmapBase64({
+          base64 ??= await buildTicketBitmapBase64({
             venda,
             ajustes: {
               ...ajustes,
@@ -367,7 +374,8 @@ export default function Venda({
   }, [ajustes]);
 
   const reimprimirVenda = useCallback(async (venda) => {
-    if (!venda?.itens?.length || isPrinting) return;
+    if (!venda?.itens?.length || printingRef.current) return;
+    printingRef.current = true;
 
     setAviso({ type: "info", message: "Reimprimindo..." });
     setIsPrinting(true);
@@ -381,13 +389,14 @@ export default function Venda({
     } catch (error) {
       setAviso({ type: "error", message: `Erro: ${error.message}` });
     } finally {
+      printingRef.current = false;
       setIsPrinting(false);
     }
   }, [isPrinting, imprimirTicketsDaVenda]);
 
   // ==================== FUNÇÕES DE FINALIZAÇÃO ====================
   const handleFinalizar = useCallback(() => {
-    if (isPrinting) return;
+    if (printingRef.current) return;
 
     if (precisaEventoAberto()) {
       setAviso({ type: "warning", message: "Abra um evento primeiro." });
@@ -406,6 +415,10 @@ export default function Venda({
       return;
     }
 
+    if (pagamento === "dinheiro" && recebeuValorInsuficiente(recebidoTxt, valorRecebidoNum, total)) {
+      setAviso({ type: "warning", message: "O valor recebido é menor que o total ou está inválido." });
+      return;
+    }
     const informouRecebido = pagamento === "dinheiro" && valorRecebidoNum > 0;
 
     const draft = {
@@ -420,16 +433,18 @@ export default function Venda({
 
     setVendaDraft(draft);
     setConfirmOpen(true);
-  }, [isPrinting, precisaEventoAberto, itensCarrinho, pagamento, valorRecebidoNum, troco, total, evento]);
+  }, [isPrinting, precisaEventoAberto, itensCarrinho, pagamento, valorRecebidoNum, troco, total, evento, recebidoTxt]);
 
   const handleCancelConfirm = useCallback(() => {
+    if (printingRef.current) return;
     setConfirmOpen(false);
     setVendaDraft(null);
     setPendingSale(null);
   }, []);
 
   const handleConfirmVenda = useCallback(async () => {
-    if (!vendaDraft || isPrinting) return;
+    if (!vendaDraft || printingRef.current) return;
+    printingRef.current = true;
 
     setAviso({ type: "info", message: "Processando venda..." });
     setIsPrinting(true);
@@ -494,6 +509,7 @@ export default function Venda({
           } catch (error) {
       setAviso({ type: "error", message: `Erro: ${error.message}` });
     } finally {
+      printingRef.current = false;
       setIsPrinting(false);
     }
   }, [vendaDraft, isPrinting, pendingSale, deviceId, deviceName, imprimirTicketsDaVenda, limparCarrinho, setTab, setVendas]);
