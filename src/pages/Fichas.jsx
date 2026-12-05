@@ -23,16 +23,20 @@ export default function Fichas({visible,voltar}){
  useEffect(()=>{manualConfirmation.current=visible&&manual},[visible,manual]);
  useEffect(()=>{
   if(Capacitor.getPlatform()!=='android'){setMessage('Abra esta tela no aplicativo Android da Sunmi.');return}
-  let stopped=false,timer;
+  let stopped=false,timer,askedUsb=false,approveUsb=false;
   transport.keepAwake({enabled:true}).catch(()=>{});
   const send=async payload=>{
    let reply;
-   try{reply=await transport.request({payload:{...payload,code}})}
+   try{reply=await transport.request({payload:{...payload,code,approveUsb}})}
    catch{throw Error('Sunmi desconectada da tesouraria. Confira o Wi-Fi da máquina ou o cabo USB.')}
+   if(reply.usbPair&&!askedUsb&&!stopped){
+    askedUsb=true;approveUsb=window.confirm('Vincular esta Sunmi à tesouraria pelo computador conectado ao cabo USB?');
+   }
    if(reply.error){
     if(reply.httpStatus===403&&!stopped)setNeedsPairing(true);
     throw Error(reply.error);
    }
+   approveUsb=false;askedUsb=false;
    if(!stopped)setNeedsPairing(false);
    return reply;
   };

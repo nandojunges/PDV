@@ -43,7 +43,13 @@ public class MealTransportPlugin extends Plugin {
                 Proxy usb = new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", 18742));
                 JSObject reply;
                 try {
-                    reply = post(payload, usb);
+                    try {
+                        reply = BrowserUsb.request(payload);
+                        int status = reply.optInt("httpStatus");
+                        if (status == 401 || status == 403 || status >= 500) throw new IOException("USB indisponível");
+                    } catch (IOException noBrowser) {
+                        reply = post(payload, usb);
+                    }
                     reply.put("transport", "USB");
                 } catch (IOException noUsb) {
                     // A fila reaproveita o mesmo request na troca de conexão.

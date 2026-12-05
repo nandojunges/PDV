@@ -53,8 +53,10 @@ Com o PDV aberto em qualquer aba, clique no ícone de impressora ao lado da anui
 
 ### Conectar por USB ou pela rede
 
-No Windows com Git, Node.js e Android Studio instalados, baixe **Preparar Sunmi para Windows** na janela da impressora em **Sócios**. Extraia o ZIP e abra **Preparar-Sunmi.cmd** uma vez com a Sunmi conectada. Autorize a depuração USB se o Android pedir. O assistente atualiza o aplicativo usando a assinatura de teste desse computador e ativa a ponte USB na inicialização do usuário. Para remover a inicialização automática, abra **Desativar-USB.cmd**.
+No computador, abra **Sócios → Impressora Sunmi**. Pelo Wi-Fi, vincule o código da Sunmi uma vez e deixe o PDV aberto com internet. O vínculo vale para toda a diretoria.
 
-No uso diário basta conectar o cabo de dados. A ponte abre o PDV ao detectar a máquina autorizada. Para usar a rede, deixe o PDV aberto na Sunmi com Wi-Fi e internet. O computador e a Sunmi acessam a mesma fila no site. O aplicativo tenta o cabo primeiro e, se ele estiver indisponível, consulta a fila pela rede. A troca de conexão conserva o identificador do pedido.
+Para o cabo direto, mantenha a página da tesouraria aberta no Chrome ou Edge de computador, com internet. Conecte um cabo de dados com depuração USB habilitada na Sunmi. Clique em **Conectar pelo cabo**, escolha a máquina e autorize esse computador no Android. Se for o primeiro vínculo da diretoria, confirme na tela da Sunmi. O navegador lembra a máquina para a próxima conexão. O Windows precisa reconhecer a interface USB do Android. Outro programa que esteja usando o dispositivo pode impedir o navegador de acessá-lo.
+
+Para atualizar o aplicativo Android, use o computador em que o APK anterior foi assinado. O assistente de atualização da tesouraria usa o Git, Node.js e Android Studio já instalados nesse computador.
 
 Cada ficha é enviada como uma imagem de 384 pontos. O aplicativo registra quando o serviço da impressora aceita as duas imagens. Se a impressora informar falha, confira o papel e solicite a reimpressão no computador. Em modelos que exigem confirmação manual, a opção permanece disponível na tela de fichas da Sunmi.

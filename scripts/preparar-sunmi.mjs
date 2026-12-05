@@ -1,7 +1,6 @@
-import {copyFileSync,existsSync,mkdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
-import {execFileSync,spawn} from 'node:child_process';
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
-import {randomUUID} from 'node:crypto';
 import {setTimeout as wait} from 'node:timers/promises';
 
 function run(file,args,options={}){
@@ -13,24 +12,9 @@ function powershell(command,env){
 function mainPaths(){
  if(process.platform!=='win32')throw Error('Abra este assistente no computador Windows.');
  const root=join(process.env.LOCALAPPDATA,'Tesouraria-Sunmi');
- return {root,bridge:join(root,'fichas-usb.mjs'),flag:join(root,'ativo.txt')};
+ return {root,flag:join(root,'ativo.txt')};
 }
 const shortcut="$link=Join-Path ([Environment]::GetFolderPath('Startup')) 'Tesouraria - Sunmi USB.lnk'; ";
-function enable({root,bridge,flag}){
- mkdirSync(root,{recursive:true});
- copyFileSync(new URL('./fichas-usb.mjs',import.meta.url),bridge);
- const token=randomUUID();
- // Caminhos passam por variáveis de ambiente; o atalho só executa a ponte instalada.
- powershell("$ErrorActionPreference='Stop'; "+shortcut+
-  "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($link); "+
-  "$s.TargetPath=$env:SUNMI_NODE; $s.Arguments=([string][char]34+$env:SUNMI_BRIDGE+[char]34+' '+$env:SUNMI_TOKEN); "+
-  "$s.WorkingDirectory=$env:SUNMI_FOLDER; $s.WindowStyle=7; $s.Description='Ponte USB do PDV da comunidade'; $s.Save()",
-  {SUNMI_NODE:process.execPath,SUNMI_BRIDGE:bridge,SUNMI_FOLDER:root,SUNMI_TOKEN:token});
- writeFileSync(flag,token);
- const helper=spawn(process.execPath,[bridge,token],{cwd:root,detached:true,stdio:'ignore',windowsHide:true});
- helper.unref();
- console.log('USB automático ativado para este usuário do Windows.');
-}
 function disable({flag}){
  powershell("$ErrorActionPreference='Stop'; "+shortcut+"if(Test-Path -LiteralPath $link){Remove-Item -LiteralPath $link}");
  rmSync(flag,{force:true});console.log('USB automático desativado.');
@@ -56,14 +40,10 @@ async function update(root){
  const pdv=String(target(['shell','pm','path','com.pdvsaoloureco.app'],{stdio:'pipe'}));
  const manufacturer=String(target(['shell','getprop','ro.product.manufacturer'],{stdio:'pipe'})).trim();
  if(!pdv.includes('package:')&&!/sunmi/i.test(manufacturer))throw Error('O dispositivo conectado não foi identificado como a Sunmi do PDV.');
- const repo=join(root,'PDV'),url='https://github.com/nandojunges/PDV.git';
- if(!existsSync(repo))run('git',['clone','--depth','1','--branch','main',url,repo]);
- else{
-  const get=(...args)=>String(run('git',args,{cwd:repo,stdio:'pipe'})).trim();
-  if(get('remote','get-url','origin')!==url||get('branch','--show-current')!=='main'||get('status','--porcelain'))
-   throw Error('A pasta de atualização contém alterações. Sua cópia foi preservada.');
-  run('git',['pull','--ff-only','origin','main'],{cwd:repo});
- }
+ mkdirSync(root,{recursive:true});
+ const repo=mkdtempSync(join(root,'atualizacao-'));
+ try{
+ run('git',['clone','--depth','1','--branch','main','https://github.com/nandojunges/PDV.git',repo]);
  const options={cwd:repo,env:{...process.env,JAVA_HOME:jdk,ANDROID_HOME:sdk,ANDROID_SDK_ROOT:sdk}};
  const cmd=(command)=>run('cmd.exe',['/d','/c',command],options);
  cmd('npm.cmd ci --no-fund --no-audit');
@@ -82,10 +62,11 @@ async function update(root){
  if(!apk)throw Error('Nenhum APK compatível com a Sunmi conectada.');
  target(['install','-r',join(out,apk.outputFile)]);
  target(['shell','am','start','-n','com.pdvsaoloureco.app/.MainActivity']);
+ }finally{try{rmSync(repo,{recursive:true,force:true,maxRetries:2})}catch{}}
  console.log('PDV atualizado. Pode usar o cabo ou o Wi-Fi com internet.');
 }
 try{
  const paths=mainPaths();
  if(process.argv.includes('--desativar'))disable(paths);
- else{enable(paths);await update(paths.root)}
+ else await update(paths.root);
 }catch(error){console.error('Não foi possível concluir:',error.message);process.exitCode=1}
