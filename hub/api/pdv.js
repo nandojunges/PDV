@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import pg from 'pg';
 
 const certificado = 'https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt';
@@ -14,10 +14,34 @@ function banco() {
   if (!conexao) conexao = abrirPool().catch(e=>{conexao=null;throw e;});
   return conexao;
 }
-const origens = new Set(['https://pdv-copa-sao-lourenco.vercel.app','http://localhost','https://localhost','capacitor://localhost']);
-function acessoAdmin(token) {
-  const secret=process.env.COPA_ADMIN;
-  return !!secret && secret.length===64 && timingSafeEqual(Buffer.from(secret),Buffer.from(token));
+const origens = new Set(['https://copa-saturno-pdv.rifelatch.chatgpt.site','https://pdv-copa-sao-lourenco.vercel.app','http://localhost','https://localhost','capacitor://localhost']);
+const tentativas=new Map();
+const digest=x=>createHash('sha256').update(x).digest();
+function assinar(id){
+ return createHmac('sha256',process.env.COPA_ADMIN).update(id).update(digest(process.env.COPA_PALAVRA)).digest('hex');
+}
+function acessoAdmin(token){
+ if(!process.env.COPA_PALAVRA||!process.env.COPA_ADMIN)return false;
+ const [id,fim,mac]=token.split('.');
+ return /^([a-f0-9]{32})[.]([0-9]{13})[.]([a-f0-9]{64})$/.test(token)&&+fim>Date.now()&&
+   timingSafeEqual(Buffer.from(mac),Buffer.from(assinar(id+'.'+fim)));
+}
+function entrar(req,res){
+ const chave=process.env.COPA_PALAVRA;
+ if(!chave||!process.env.COPA_ADMIN)return res.status(503).json({erro:'Acesso indisponível.'});
+ const ip=req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||'local';
+ const now=Date.now();
+ for(const [end,t] of tentativas)if(t.ate<=now)tentativas.delete(end);
+ const t=tentativas.get(ip)||{q:0,ate:now+60000};
+ if(t.q>=6)return res.status(429).json({erro:'Aguarde um minuto para tentar novamente.'});
+ const valor=req.body.dados?.palavra;
+ if(typeof valor!=='string'||!timingSafeEqual(digest(chave),digest(valor))){
+   t.q++;tentativas.set(ip,t);
+   return res.status(401).json({erro:'Palavra-chave incorreta.'});
+ }
+ tentativas.delete(ip);
+ const id=randomBytes(16).toString('hex')+'.'+(now+30*86400000);
+ return res.json({sessao:id+'.'+assinar(id)});
 }
 // The database role can read event products but cannot modify them.
 // Reserve a non-token key for event settings, excluded from terminal reports.
@@ -65,17 +89,18 @@ export default async function handler(req, res) {
       const db=await banco();
       await db.query("select pdv_privado.pdv_admin('eventos','{}')");
       await db.query("select hash,resumo from pdv_privado.relatorios limit 0");
-      if(process.env.COPA_ADMIN?.length!==64)throw Error();
+      if(!process.env.COPA_PALAVRA||process.env.COPA_ADMIN?.length!==64)throw Error();
       return res.json({ok:true});
     }catch{return res.status(503).json({ok:false})}
   }
   if (req.method !== 'POST') return res.status(405).end();
   const token = (req.headers.authorization || '').replace(/^Bearer /,'');
   if (req.body?.acao==='lista') {try{const db=await banco();return res.json((await db.query('select id,nome,data_evento::text from public.pdv_eventos where publicado order by data_evento desc,nome')).rows)}catch{return res.status(503).json({erro:'Eventos indisponíveis.'})}}
-  if (!/^[a-f0-9]{64}$/.test(token)) return res.status(403).json({ erro:'Acesso não reconhecido.' });
-  const { acao, dados = {} } = req.body || {};
-  if (!['conectar','enviar'].includes(acao) && !acessoAdmin(token))
-    return res.status(403).json({erro:'Acesso privado.'});
+  const {acao,dados={}}=req.body||{};
+  if(acao==='entrar')return entrar(req,res);
+  if(['conectar','enviar'].includes(acao)){
+    if(!/^[a-f0-9]{64}$/.test(token))return res.status(403).json({erro:'Acesso não reconhecido.'});
+  }else if(!acessoAdmin(token))return res.status(401).json({erro:'Informe a palavra-chave.'});
   try {
     const pool=await banco();
     let consulta;
