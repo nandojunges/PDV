@@ -38,7 +38,7 @@ export default function NomeMaquininha({ ajustes, setAjustes }) {
         <button className="btn" type="submit" disabled={!nome.trim()}>Salvar nome</button>
         {salvo && <span role="status">Nome salvo nesta maquininha.</span>}
       </form>
-      {conectado ? <p>Maquininha vinculada ao painel.</p> : <details><summary>Vincular ao painel</summary>
+      {conectado ? <p>Maquininha vinculada ao painel.</p> : <details><summary>Importar histórico local (opcional)</summary>
         <form onSubmit={vincular}><label>Código gerado no painel
           <input className="input" value={codigo} onChange={e=>setCodigo(e.target.value)} maxLength={12} required autoCapitalize="none" />
         </label><button className="btn" disabled={vinculando || codigo.trim().length!==12}>Vincular maquininha</button></form>

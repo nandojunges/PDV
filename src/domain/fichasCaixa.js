@@ -11,7 +11,7 @@ export function saldoDeFichas(vendas, evento, movimentos = []) {
       const qtd = Number(item.qtd ?? item.quantidade) * porCombo;
       if (!Number.isSafeInteger(qtd) || qtd <= 0 || !Number.isFinite(preco) || preco < 0) continue;
       const chave = JSON.stringify([item.produtoId || item.nome, item.nome, Math.round(preco * porCombo * 100), porCombo]);
-      const linha = saldos.get(chave) || { chave, nome: item.nome, preco, vendidas: 0, devolvidas: 0 };
+      const linha = saldos.get(chave) || { chave, nome: item.nome, porCombo, preco, vendidas: 0, devolvidas: 0 };
       linha.vendidas += qtd;
       saldos.set(chave, linha);
     }
@@ -27,12 +27,12 @@ export function saldoDeFichas(vendas, evento, movimentos = []) {
 }
 
 export function itensParaDevolver(saldos, quantidades) {
-  return saldos.flatMap(({chave, nome, preco, vendidas, devolvidas}) => {
+  return saldos.flatMap(({chave, nome, porCombo, preco, vendidas, devolvidas}) => {
     const qtd = quantidades[chave] || 0;
     if (!Number.isSafeInteger(qtd) || qtd < 0 || qtd + devolvidas > vendidas) throw Error("Quantidade superior às fichas disponíveis.");
     if (!qtd) return [];
     const centavos = Math.round((devolvidas + qtd) * preco * 100) - Math.round(devolvidas * preco * 100);
-    return [{chave, nome, qtd, centavos}];
+    return [{chave, nome, porCombo, qtd, centavos}];
   });
 }
 

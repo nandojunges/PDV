@@ -38,3 +38,16 @@ export function resumirTerminal(vendas, caixa={}, fechamento=null) {
   resumo.itens=[...itens.values()].sort((a,b)=>a.nome.localeCompare(b.nome));
   return resumo;
 }
+
+export function extratoTerminal(vendas,movimentos){
+  return [
+    ...vendas.map(v=>({
+      hora:v.criadoEm||v.createdAt||v.data,tipo:v.pagamento,valor:centavos(v.total),
+      itens:(v.itens||[]).map(i=>[i.nome,i.totalFichas??i.qtd,i.comboCount||1,centavos(i.subtotal)])
+    })),
+    ...movimentos.filter(m=>['devolucao','doacao'].includes(m.tipo)).map(m=>({
+      hora:m.criadoEm,tipo:m.tipo,valor:-(m.reembolsoCentavos||0),
+      itens:m.itens.map(i=>[i.nome,i.qtd,i.porCombo||1,-(i.centavos||0)])
+    }))
+  ].sort((a,b)=>String(b.hora).localeCompare(String(a.hora)));
+}

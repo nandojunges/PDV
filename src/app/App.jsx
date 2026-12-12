@@ -128,7 +128,25 @@ export default function App() {
   useEffect(() => saveJSON(LS_KEYS.caixa, caixa), [caixa]);
   useEffect(() => saveJSON(LS_KEYS.ajustes, ajustes), [ajustes]);
   useEffect(acompanharPainel, []);
-  useEffect(agendarEnvio, [evento, vendas, caixa, ajustes.nomeMaquina]);
+  useEffect(agendarEnvio, [evento, produtos, vendas, caixa, ajustes.nomeMaquina]);
+  useEffect(()=>{
+    function atualizar({detail:{id,catalogo}}){
+      if(evento?.rede?.eventoPublicadoId!==id || catalogo.rev<=(evento.rede.rev||0) || tab==="produtos")return;
+      const chave=p=>JSON.stringify([p.nome,p.comboQtd||1]);
+      setProdutos(lista=>{
+        const nova=[...lista];
+        for(const p of catalogo.produtos){
+          const i=nova.findIndex(q=>chave(q)===chave(p));
+          if(i>=0)nova[i]={...nova[i],...p,id:nova[i].id};
+          else nova.push({...p,id:p.id||chave(p),ativo:true});
+        }
+        return nova;
+      });
+      setEvento(prev=>({...prev,rede:{...prev.rede,rev:catalogo.rev}}));
+    }
+    window.addEventListener("pdv-catalogo",atualizar);
+    return ()=>window.removeEventListener("pdv-catalogo",atualizar);
+  },[evento,tab]);
   const vendasEvento = useMemo(() => {
     const nomeEv = (evento?.nome || "").trim();
     const eventoId = evento?.id ?? null;

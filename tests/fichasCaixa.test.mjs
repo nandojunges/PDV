@@ -23,3 +23,12 @@ test("Doações e recolhimentos sem reembolso contam fichas sem movimentar dinhe
     {tipo:"doacao",itens:[{nome:"Água",qtd:1}]}
   ]),{reembolsado:0,itens:[{nome:"Água",doadas:1,devolvidas:2}]});
 });
+
+test("3 fichas do combo de 30 e uma avulsa de 8",()=>{
+ const linhas=saldoDeFichas([{eventoId:"e",itens:[
+ {nome:"Chope",qtd:1,unitario:7.5,isCombo:true,comboCount:4},
+ {nome:"Chope",qtd:1,unitario:8}]}],evento);
+ assert.equal(linhas.length,2);
+ const itens=itensParaDevolver(linhas,{[linhas[0].chave]:3,[linhas[1].chave]:1});
+ assert.deepEqual(itens.map(i=>i.centavos),[2250,800]);
+});

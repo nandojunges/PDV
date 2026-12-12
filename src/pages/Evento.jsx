@@ -395,6 +395,16 @@ export default function Evento({
     [historico, historyLimit]
   );
 
+  const [sinal,setSinal]=React.useState(null);
+  const remoto=evento?.rede?.eventoPublicadoId;
+  React.useEffect(()=>{
+    if(!remoto)return;
+    const atualizar=e=>{if(e.detail.id===remoto)setSinal(e.detail.ok)};
+    const offline=()=>setSinal(false);
+    window.addEventListener('pdv-status',atualizar);
+    window.addEventListener('offline',offline);
+    return ()=>{window.removeEventListener('pdv-status',atualizar);window.removeEventListener('offline',offline)};
+  },[remoto]);
   const eventoAberto = Boolean(String(evento?.nome || "").trim());
   const produtosEvento = Array.isArray(evento?.produtos) ? evento.produtos : [];
   const eventoBloqueado = readOnly;
@@ -737,18 +747,11 @@ export default function Evento({
       >
         <div className="row space" style={{ flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
           <div style={{ fontSize: 22, fontWeight: 950 }}>Evento</div>
-          <a href="https://copa-saturno-pdv.rifelatch.chatgpt.site"
-            style={{ ...btn("soft"), textDecoration: "none" }}>Ver site do PDV ↗</a>
+          {remoto && <small role="status">{!navigator.onLine||sinal===false?"Envio pendente · vendas locais":sinal?"Sincronizado com a Copa":"Aguardando sincronização"}</small>}
+
         </div>
 
         <div style={{ display: "grid", gap: 10 }}>
-          <EventosPublicados bloqueado={eventoAberto || readOnly} onAbrir={(id, catalogo) => {
-            const produtos = catalogo.produtos.map(normalizarProdutoModelo);
-            if (!produtos.length || produtos.some(produto => !produto)) {
-              throw new Error("Confira os produtos e preços no painel antes de abrir o evento.");
-            }
-            abrirEvento(catalogo.nome, { produtos, rede: { eventoPublicadoId: id } });
-          }} />
           <div>
             <div style={{ fontSize: 13, fontWeight: 800, color: "#6b7280", marginBottom: 6 }}>
               Nome do evento
@@ -773,8 +776,16 @@ export default function Evento({
                 abrirLocal();
               }}
             >
-              Abrir evento na maquininha
+              Abrir evento
             </button>
+          {!eventoAberto && <EventosPublicados bloqueado={eventoAberto || readOnly} onAbrir={(id, catalogo) => {
+            const produtos = catalogo.produtos.map(normalizarProdutoModelo);
+            if (!produtos.length || produtos.some(produto => !produto)) {
+              throw new Error("Confira os produtos e preços no painel antes de abrir o evento.");
+            }
+            abrirEvento(catalogo.nome, { produtos, rede: { eventoPublicadoId: id, rev:catalogo.rev || 0 } });
+          }} />}
+
 
             {eventoAberto && !readOnly && <button style={btn("soft")} onClick={encerrarSemCaixa}>Encerrar evento sem caixa aberto</button>}
             {eventoAberto && (

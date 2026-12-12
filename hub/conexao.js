@@ -17,11 +17,11 @@ export async function consultar(caminho, dados, token) {
 }
 
 export function listarEventos() {
-  return consultar("/rest/v1/pdv_eventos?select=id,nome,data_evento&publicado=eq.true&order=data_evento.desc,nome.asc");
+  return painelPDV("lista",{},"");
 }
 
-export async function painelPDV(acao, dados, token, sinal, url = 'https://copa-saturno-pdv.rifelatch.chatgpt.site/api/pdv') {
-  const resposta = await fetch(url, { method:'POST', signal:sinal,
+export async function painelPDV(acao, dados, token, sinal, url = 'https://pdv-copa-sao-lourenco.vercel.app/api/pdv') {
+  const resposta = await fetch(url, { method:'POST', signal:sinal || (globalThis.AbortSignal?.timeout?.(12000)),
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
     body:JSON.stringify({acao,dados}) });
   if (!resposta.ok) {
