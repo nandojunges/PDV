@@ -1,5 +1,9 @@
 const DEFAULT_ADMIN_PASSWORD = "123456";
 
+export function senhaAdministrativaCorreta(valor) {
+  return valor === DEFAULT_ADMIN_PASSWORD;
+}
+
 export function confirmarSenhaAcao({
   acao = "executar esta ação",
   senha = DEFAULT_ADMIN_PASSWORD,

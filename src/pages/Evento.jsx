@@ -1,4 +1,5 @@
 // src/pages/Evento.jsx
+import { resumoDasFichas } from "../domain/fichasCaixa";
 import { confirmarSenhaAcao } from "../domain/security";
 import React, { useMemo, useState, useEffect } from "react";
 import { loadJSON, saveJSON } from "../storage/storage";
@@ -550,7 +551,8 @@ export default function Evento({
       .filter((m) => m?.tipo === "sangria")
       .reduce((s, m) => s + (Number(m?.valor) || 0), 0);
 
-    const saldoDinheiroEsperado = abertura + resumo.porPagamento.dinheiro + reforcos - sangrias;
+    const fichas = resumoDasFichas(movimentos);
+    const saldoDinheiroEsperado = abertura + resumo.porPagamento.dinheiro + reforcos - sangrias - fichas.reembolsado;
 
     // ===== Itens: vendas + produtos snapshot do evento (ATUAL ou ENCERRADO) =====
     const itensMap = new Map();
@@ -632,6 +634,7 @@ export default function Evento({
       nome: nomeEvLimpo,
       resumo,
       caixaAtual: !!caixaAtual,
+      fichas: caixaAtual ? fichas : metaEncerrado?.fechamento?.fichas,
       abertura,
       reforcos,
       sangrias,
@@ -660,6 +663,7 @@ export default function Evento({
         payments:historico?.pagamentosGeral||resumoCaixa.resumo.porPagamento,
         withdrawalTotal:historico?.totalSangrias??(resumoCaixa.caixaAtual?resumoCaixa.sangrias:null),
         withdrawals:historico?.sangrias||[],reinforcement:resumoCaixa.caixaAtual?resumoCaixa.reforcos:null,
+        fichas:historico?.fichas ?? resumoCaixa.fichas,
         cashBalance:historico?.saldoDinheiroFinal??(resumoCaixa.caixaAtual?resumoCaixa.saldoDinheiroEsperado:null),
         items:resumoCaixa.itensResumo,itemTotal:resumoCaixa.itensTotais?.totalItens
       });
@@ -1013,6 +1017,11 @@ export default function Evento({
         <div style={overlay} onClick={() => setEvResumo(null)}>
           <div style={modalCard} onClick={(e) => e.stopPropagation()}>
             <div style={modalHead}>Caixa • {evResumo.nome}</div>
+            {evResumo.fichas?.itens?.length > 0 && <div style={{padding:12}}>
+              <strong>Movimento de fichas</strong>
+              {evResumo.fichas.itens.map(i=><div key={i.nome}>{i.nome} · {i.doadas} doadas · {i.devolvidas} devolvidas</div>)}
+              <div>Reembolsos em dinheiro · {fmtBRL(evResumo.fichas.reembolsado)}</div>
+            </div>}
             <div style={modalBody}>
               <div style={{ color: "#6b7280", fontSize: 13, marginBottom: 10 }}>
                 {evResumo.resumo.primeira

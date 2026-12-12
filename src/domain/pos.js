@@ -70,16 +70,18 @@ export function calcularCaixaEsperado({ abertura, movimentos, resumoEvento }) {
   const movs = Array.isArray(movimentos) ? movimentos : [];
   let reforcos = 0;
   let sangrias = 0;
+  let reembolsos = 0;
 
   for (const m of movs) {
     const val = Number(m.valor || 0);
     if (m.tipo === "reforco") reforcos += val;
+    if (m.tipo === "devolucao") reembolsos += Number(m.reembolsoCentavos || 0) / 100;
     if (m.tipo === "sangria") sangrias += val;
   }
 
   const dinheiroRecebido = Number(resumoEvento?.totalDinheiro || 0);
 
-  const caixaEsperado = Number(abertura || 0) + dinheiroRecebido + reforcos - sangrias;
+  const caixaEsperado = Number(abertura || 0) + dinheiroRecebido + reforcos - sangrias - reembolsos;
 
   return { reforcos, sangrias, caixaEsperado };
 }

@@ -18,6 +18,7 @@ import Produtos from "../pages/Produtos";
 import Venda from "../pages/Venda";
 import Caixa from "../pages/Caixa";
 import Relatorio from "../pages/Relatorio";
+import Devolucao from "../components/Devolucao";
 import Ajustes from "../pages/Ajustes";
 
 import { LS_KEYS } from "../storage/keys";
@@ -144,6 +145,14 @@ export default function App() {
   const flowState = useMemo(() => getFlowState({ evento, produtos, caixa, archive }), [evento, produtos, caixa, archive]);
   const hasEventoAberto = flowState !== "SEM_EVENTO" && flowState !== "ENCERRADO";
   const caixaAberto = flowState === "CAIXA_ABERTO";
+  function registrarMovimentoFicha(movimento) {
+    if (!caixaAberto) throw Error("Abra o caixa para registrar fichas.");
+    const movimentos = caixa.movimentos || [];
+    if (movimentos.some(m => m.id === movimento.id)) return;
+    const atualizado = {...caixa, movimentos:[...movimentos, movimento]};
+    localStorage.setItem(LS_KEYS.caixa, JSON.stringify(atualizado));
+    setCaixa(atualizado);
+  }
   const readOnlyWizard = caixaAberto;
   const eventoTela = useMemo(() => hasEventoAberto ? { ...evento, produtos, caixaAberto } : null,
     [evento, produtos, caixaAberto, hasEventoAberto]);
@@ -413,6 +422,7 @@ export default function App() {
         {tab === "venda" && (
           <Suspense fallback={loadingFallback}>
             <Venda
+              registrarMovimentoFicha={registrarMovimentoFicha}
               evento={eventoTela}
               produtos={produtos}
               vendas={vendas}
@@ -469,6 +479,7 @@ export default function App() {
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
               <Button small variant="ghost" onClick={abrirAcessoFichas}>Impressora dos sócios</Button>
             </div>
+            {caixaAberto && <Devolucao vendas={vendas} evento={eventoTela} caixa={caixa} registrar={registrarMovimentoFicha}/>}
             {eventSettingsAvailable ? (
               <Suspense fallback={loadingFallback}>
                 <Ajustes

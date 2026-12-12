@@ -19,6 +19,14 @@ export function reportBlocks(data){
  if(Array.isArray(data.withdrawals)&&data.withdrawals.length){data.withdrawals.forEach((mov,i)=>row("Sangria "+(i+1)+(mov.criadoEm?" · "+date(mov.criadoEm):""),mov.valor));}
  row("Total sangrias",data.withdrawalTotal);
  if(data.reinforcement!=null)row("Reforços",data.reinforcement);
+ if(data.fichas?.itens?.length){
+   section("MOVIMENTO DE FICHAS");
+   for(const item of data.fichas.itens){
+     blocks.push({type:"text",text:item.nome+" · Doadas "+item.doadas+" · Devolvidas "+item.devolvidas});
+   }
+   row("Reembolsos em dinheiro",data.fichas.reembolsado);
+   row("Vendas após reembolsos",data.sales-data.fichas.reembolsado);
+ }
  row("Saldo final em dinheiro",data.cashBalance,true);
  section("PRODUTOS DO EVENTO");
  if(!data.items?.length)blocks.push({type:"text",text:"Nenhum item registrado."});

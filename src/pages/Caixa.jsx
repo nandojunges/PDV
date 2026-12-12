@@ -1,4 +1,5 @@
 // src/pages/Caixa.jsx
+import { resumoDasFichas } from "../domain/fichasCaixa";
 import { caixaEmOperacao } from "../domain/eventoFlow";
 import React, { useMemo, useState } from "react";
 import Card from "../components/Card";
@@ -126,7 +127,7 @@ function getDeviceInfo(venda) {
 
 // O mesmo modelo gráfico é usado no fechamento e nas reimpressões.
 function buildFinancialReport(f) {
- return {title:"FECHAMENTO DE CAIXA",eventName:f.eventoNome,openedAt:f.abertoEm,closedAt:f.fechadoEm,opening:f.abertura,sales:f.totalVendidoGeral,payments:f.pagamentosGeral,items:f.itensGeral,withdrawals:f.sangrias,withdrawalTotal:f.totalSangrias,reinforcement:f.totalReforcos,cashBalance:f.saldoDinheiroFinal};
+ return {title:"FECHAMENTO DE CAIXA",eventName:f.eventoNome,openedAt:f.abertoEm,closedAt:f.fechadoEm,opening:f.abertura,sales:f.totalVendidoGeral,payments:f.pagamentosGeral,items:f.itensGeral,withdrawals:f.sangrias,withdrawalTotal:f.totalSangrias,reinforcement:f.totalReforcos,fichas:f.fichas,cashBalance:f.saldoDinheiroFinal};
 }
 export default function Caixa({
   evento = {},
@@ -210,9 +211,10 @@ export default function Caixa({
     return sangrias.reduce((s, mov) => s + (Number(mov?.valor) || 0), 0);
   }, [sangrias]);
   const totalReforcos = useMemo(() => movimentos.filter(m=>m?.tipo==="reforco").reduce((sum,m)=>sum+(Number(m.valor)||0),0),[movimentos]);
+  const fichas = useMemo(() => resumoDasFichas(movimentos), [movimentos]);
   const totalNoCaixaAgora = useMemo(() => {
-    return abertura + entrouDinheiro + totalReforcos - totalSangrias;
-  }, [abertura, entrouDinheiro, totalReforcos, totalSangrias]);
+    return abertura + entrouDinheiro + totalReforcos - totalSangrias - fichas.reembolsado;
+  }, [abertura, entrouDinheiro, totalReforcos, totalSangrias, fichas]);
 
   const sangriaValor = useMemo(() => {
     return Number(toNumBR(sangriaTxt) || 0) || 0;
@@ -320,7 +322,7 @@ export default function Caixa({
 
     const fecharAgora = new Date().toISOString();
     const totalSangriasSafe = Number(totalSangrias || 0) || 0;
-    const saldoDinheiroFinal = Number(abertura || 0) + Number(pagamentosGeral.dinheiro || 0) + totalReforcos - totalSangriasSafe;
+    const saldoDinheiroFinal = Number(abertura || 0) + Number(pagamentosGeral.dinheiro || 0) + totalReforcos - totalSangriasSafe - fichas.reembolsado;
 
     const fechamento = {
       eventoNome,
@@ -349,6 +351,8 @@ export default function Caixa({
       })),
       totalSangrias: totalSangriasSafe,
       totalReforcos,
+      fichas,
+      movimentosFichas: movimentos.filter(m => ["doacao","devolucao"].includes(m.tipo)),
       saldoDinheiroFinal,
     };
 
@@ -601,6 +605,7 @@ export default function Caixa({
                 <span className="muted">Entrada em dinheiro</span>
                 <span style={{ fontWeight: 600 }}>{fmtBRL(entrouDinheiro)}</span>
               </div>
+              {fichas.reembolsado > 0 && <div className="row"><span>Reembolsos de fichas</span><strong>− {fmtBRL(fichas.reembolsado)}</strong></div>}
               <div className="row" style={{ marginTop: 8 }}>
                 <span style={{ fontWeight: 700, fontSize: 16 }}>Total em caixa</span>
                 <span style={{ fontWeight: 900, fontSize: 18, color: "#2563eb" }}>

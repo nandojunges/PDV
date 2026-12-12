@@ -1,4 +1,5 @@
 // src/pages/Relatorio.jsx
+import { resumoDasFichas } from "../domain/fichasCaixa";
 import React, { useMemo, useState } from "react";
 import Button from "../components/Button";
 import { printFinancialReport } from "../print/financialReport";
@@ -111,14 +112,15 @@ export default function Relatorio({ evento: eventoProp, vendas: vendasProp, caix
   const resumo=resumoFinanceiroPorEvento(vendasEvento);
   const pagamentos=usandoFechamento?fechamento?.pagamentosGeral:{dinheiro:resumo.totalDinheiro,pix:resumo.totalPix,cartao:resumo.totalCartao};
   const reforcos=usandoFechamento?Number(fechamento?.totalReforcos||0):(caixa?.movimentos||[]).filter(m=>m.tipo==="reforco").reduce((n,m)=>n+Number(m.valor||0),0);
+  const fichas = usandoFechamento ? fechamento?.fichas : resumoDasFichas(caixa?.movimentos);
   const saldoDinheiroFinal = usandoFechamento
     ? Number(fechamento?.saldoDinheiroFinal ?? 0)
-    : abertura + Number(pagamentos?.dinheiro||0) + reforcos - totalSangrias;
+    : abertura + Number(pagamentos?.dinheiro||0) + reforcos - totalSangrias - (fichas?.reembolsado || 0);
   async function imprimir(){
     if(printing)return;
     setPrinting(true);
     try{
-     const result=await printFinancialReport({title:usandoFechamento?"FECHAMENTO DE CAIXA":"RELATÓRIO DE VENDAS",eventName:evento?.nome,openedAt:fechamento?.abertoEm||caixa?.abertoEm||evento?.abertoEm,closedAt:fechamento?.fechadoEm,opening:abertura,sales:totalVendido,payments:pagamentos,items:linhas,withdrawals:sangrias,withdrawalTotal:totalSangrias,reinforcement:reforcos,cashBalance:saldoDinheiroFinal});
+     const result=await printFinancialReport({title:usandoFechamento?"FECHAMENTO DE CAIXA":"RELATÓRIO DE VENDAS",eventName:evento?.nome,openedAt:fechamento?.abertoEm||caixa?.abertoEm||evento?.abertoEm,closedAt:fechamento?.fechadoEm,opening:abertura,sales:totalVendido,payments:pagamentos,items:linhas,withdrawals:sangrias,withdrawalTotal:totalSangrias,reinforcement:reforcos,fichas,cashBalance:saldoDinheiroFinal});
      if(!result.ok)alert(result.error);
     }finally{setPrinting(false);}
   }
@@ -135,6 +137,13 @@ export default function Relatorio({ evento: eventoProp, vendas: vendasProp, caix
           <div className="hr" />
 
           <Button variant="primary" disabled={printing} onClick={imprimir}>{printing?"Imprimindo…":"Imprimir relatório"}</Button>
+          {fichas?.itens?.length > 0 && <section>
+            <h3>Movimento de fichas</h3>
+            <table><thead><tr><th>Produto</th><th>Doadas</th><th>Devolvidas</th></tr></thead>
+            <tbody>{fichas.itens.map(i=><tr key={i.nome}><td>{i.nome}</td><td>{i.doadas}</td><td>{i.devolvidas}</td></tr>)}</tbody></table>
+            <p>Devolvido em dinheiro · {fmtBRL(fichas.reembolsado)}</p>
+            <p>Vendas após reembolsos · {fmtBRL(totalVendido - fichas.reembolsado)}</p>
+          </section>}
           {/* Resumo enxuto, só o que importa pro fechamento */}
           <div className="row" style={{ flexWrap: "wrap" }}>
             <div className="miniCard">

@@ -34,6 +34,7 @@ export default function Venda({
   vendas = [],
   setVendas = () => {},
   setTab = () => {},
+  registrarMovimentoFicha,
   ajustes = {},
 }) {
   
@@ -82,7 +83,8 @@ export default function Venda({
     [carrinho],
   );
 
-  const total = useMemo(() => totalDoCarrinho(itensCarrinho), [itensCarrinho]);
+  const doacao = pagamento === "doacao";
+  const total = doacao ? 0 : totalDoCarrinho(itensCarrinho);
 
   const valorRecebidoNum = useMemo(
     () => Number(String(recebidoTxt).replace(/\./g, "").replace(",", ".")) || 0,
@@ -327,9 +329,9 @@ export default function Venda({
               logoImgMm: ajustes?.logoImgMm || 20,
             },
             item: {
-              nome: String(it?.nome || it?.produto || it?.name || "Item").trim(),
+              nome: (venda.pagamento === "doacao" ? "DOAÇÃO · " : "") + String(it?.nome || it?.produto || it?.name || "Item").trim(),
               qtd: 1,
-              subtotal: valorPorFicha,
+              subtotal: venda.pagamento === "doacao" ? 0 : valorPorFicha,
               iconKey: it?.iconKey || it?.icone || "",
             },
           });
@@ -476,14 +478,21 @@ export default function Venda({
         return;
       }
 
-      persistSale({ sale: vendaFinal, setVendas });
+      if (vendaFinal.pagamento === "doacao") {
+        registrarMovimentoFicha({
+          id: vendaFinal.id, tipo: "doacao", criadoEm: vendaFinal.criadoEm,
+          itens: vendaFinal.itens.map(it => ({nome:it.nome, qtd:it.totalFichas ?? it.qtd})),
+        });
+      } else {
+        persistSale({ sale: vendaFinal, setVendas });
+      }
 
       limparCarrinho();
       setTab("venda");
       setConfirmOpen(false);
       setVendaDraft(null);
       setPendingSale(null);
-      setAviso({ type: "success", message: "Venda finalizada com sucesso!" });
+      setAviso({ type: "success", message: vendaFinal.pagamento === "doacao" ? "Doação registrada." : "Venda finalizada com sucesso!" });
 
           } catch (error) {
       setAviso({ type: "error", message: `Erro: ${error.message}` });
@@ -491,7 +500,7 @@ export default function Venda({
       printingRef.current = false;
       setIsPrinting(false);
     }
-  }, [vendaDraft, isPrinting, pendingSale, deviceId, deviceName, imprimirTicketsDaVenda, limparCarrinho, setTab, setVendas]);
+  }, [registrarMovimentoFicha, vendaDraft, isPrinting, pendingSale, deviceId, deviceName, imprimirTicketsDaVenda, limparCarrinho, setTab, setVendas]);
 
   // ==================== UTILITÁRIOS ====================
   const formatarDataHora = useCallback((venda) => {
@@ -979,6 +988,7 @@ export default function Venda({
               onChange={(e) => setPagamento(e.target.value)}
               style={{ width: "100%", padding: "8px" }}
             >
+              {evento?.caixaAberto && <option value="doacao">Doação · sem cobrança</option>}
               <option value="dinheiro">💵 Dinheiro</option>
               <option value="pix">📱 Pix</option>
               <option value="cartao">💳 Cartão</option>
@@ -1123,7 +1133,7 @@ export default function Venda({
                           </div>
                         </td>
                         <td className="qtd-col" style={{ fontSize: 12 }}>{it.qtd}</td>
-                        <td className="total-col" style={{ fontWeight: 600, fontSize: 12 }}>{fmtBRL(subtotalExibicao)}</td>
+                        <td className="total-col" style={{ fontWeight: 600, fontSize: 12 }}>{fmtBRL(vendaDraft.pagamento === "doacao" ? 0 : subtotalExibicao)}</td>
                       </tr>
                     );
                   })}
@@ -1135,7 +1145,7 @@ export default function Venda({
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, gap: 12 }}>
                 <span style={{ fontWeight: 600, fontSize: 14 }}>Total</span>
                 <span style={{ fontWeight: 900, fontSize: 18, color: "#2563eb", textAlign: "right" }}>
-                  {fmtBRL(totalDoCarrinho(itensConfirm))}
+                  {fmtBRL(vendaDraft.total)}
                 </span>
               </div>
 
@@ -1145,7 +1155,7 @@ export default function Venda({
                   {vendaDraft.pagamento === "dinheiro" && "💵 "}
                   {vendaDraft.pagamento === "pix" && "📱 "}
                   {vendaDraft.pagamento === "cartao" && "💳 "}
-                  {vendaDraft.pagamento}
+                  {vendaDraft.pagamento === "doacao" ? "Doação" : vendaDraft.pagamento}
                 </span>
               </div>
 
