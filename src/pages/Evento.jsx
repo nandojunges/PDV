@@ -1,4 +1,5 @@
 // src/pages/Evento.jsx
+import EventosPublicados from "../components/EventosPublicados";
 import { resumoDasFichas } from "../domain/fichasCaixa";
 import { confirmarSenhaAcao } from "../domain/security";
 import React, { useMemo, useState, useEffect } from "react";
@@ -734,7 +735,11 @@ export default function Evento({
           boxShadow: "0 6px 18px rgba(0,0,0,0.06)",
         }}
       >
-        <div style={{ fontSize: 22, fontWeight: 950, marginBottom: 10 }}>Evento</div>
+        <div className="row space" style={{ flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+          <div style={{ fontSize: 22, fontWeight: 950 }}>Evento</div>
+          <a href="https://pdv-copa-sao-lourenco.vercel.app"
+            style={{ ...btn("soft"), textDecoration: "none" }}>Ver site do PDV ↗</a>
+        </div>
 
         <div style={{ display: "grid", gap: 10 }}>
           <div>
@@ -774,6 +779,11 @@ export default function Evento({
               </button>
             )}
           </div>
+
+          {!eventoAberto && !readOnly && <EventosPublicados onAbrir={(id, catalogo) => {
+            const produtos = catalogo.produtos.map(normalizarProdutoModelo).filter(Boolean);
+            abrirEvento(catalogo.nome, { produtos, rede: { eventoPublicadoId: id } });
+          }} />}
 
           <div style={{ marginTop: 2 }}>
             <div style={{ fontWeight: 900, fontSize: 14 }}>Status</div>

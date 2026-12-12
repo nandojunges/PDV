@@ -53,10 +53,7 @@ export default function Venda({
 
   // ==================== MEMOIZED VALUES ====================
   const deviceId = useMemo(() => getOrCreateDeviceId(), []);
-  const deviceName = useMemo(() => {
-    if (typeof navigator === "undefined") return "Cliente";
-    return navigator?.userAgent || "Cliente";
-  }, []);
+  const deviceName = ajustes?.nomeMaquina?.trim() || globalThis.navigator?.userAgent || "Cliente";
 
   const produtosAtivos = useMemo(() => {
     const eventoId = evento?.id ?? null;

@@ -19,6 +19,7 @@ import Venda from "../pages/Venda";
 import Caixa from "../pages/Caixa";
 import Relatorio from "../pages/Relatorio";
 import Devolucao from "../components/Devolucao";
+import NomeMaquininha from "../components/NomeMaquininha";
 import Ajustes from "../pages/Ajustes";
 
 import { LS_KEYS } from "../storage/keys";
@@ -476,6 +477,7 @@ export default function App() {
 
         {tab === "ajustes" && (
           <>
+            <NomeMaquininha ajustes={ajustes} setAjustes={setAjustes} />
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
               <Button small variant="ghost" onClick={abrirAcessoFichas}>Impressora dos sócios</Button>
             </div>
