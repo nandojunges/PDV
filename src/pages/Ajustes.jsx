@@ -20,6 +20,8 @@ export default function Ajustes({
   onSalvar,
 }) {
   // ==================== ESTADOS ====================
+  const [nomeMaquina, setNomeMaquina] = useState(ajustes?.nomeMaquina || "");
+  const [nomeSalvo, setNomeSalvo] = useState(false);
   const [nomeOrg, setNomeOrg] = useState(ajustes?.nomeOrganizacao || "");
   const [rodape, setRodape] = useState(ajustes?.textoRodape || "");
   const [logoFileName, setLogoFileName] = useState("");
@@ -536,6 +538,18 @@ export default function Ajustes({
           {aviso.message}
         </div>
       )}
+
+      <Card title="Identificação da maquininha">
+        <label>Nome da maquininha
+          <input className="input" value={nomeMaquina} maxLength={48} placeholder="Maquininha 1"
+            onChange={(e) => { setNomeMaquina(e.target.value); setNomeSalvo(false); }} />
+        </label>
+        <button type="button" className="btn" disabled={!nomeMaquina.trim()} onClick={() => {
+          setAjustes((anterior) => ({ ...anterior, nomeMaquina: nomeMaquina.trim() }));
+          setNomeSalvo(true);
+        }}>Salvar nome</button>
+        {nomeSalvo && <span role="status"> Nome salvo.</span>}
+      </Card>
 
       <Card 
         title="Configurações do Ticket" 
