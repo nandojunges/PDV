@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 
+import { acompanharPainel, agendarEnvio } from "../services/painelSync";
 import TopBar from "../components/TopBar";
 import Button from "../components/Button";
 
@@ -126,6 +127,8 @@ export default function App() {
   useEffect(() => saveJSON(LS_KEYS.vendas, vendas), [vendas]);
   useEffect(() => saveJSON(LS_KEYS.caixa, caixa), [caixa]);
   useEffect(() => saveJSON(LS_KEYS.ajustes, ajustes), [ajustes]);
+  useEffect(acompanharPainel, []);
+  useEffect(agendarEnvio, [evento, vendas, caixa, ajustes.nomeMaquina]);
   const vendasEvento = useMemo(() => {
     const nomeEv = (evento?.nome || "").trim();
     const eventoId = evento?.id ?? null;

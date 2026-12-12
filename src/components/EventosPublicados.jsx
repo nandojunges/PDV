@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { conectarMaquina } from "../services/painelSync";
 import { consultar, listarEventos } from "../../hub/conexao.js";
 
 export default function EventosPublicados({ onAbrir }) {
@@ -29,6 +30,7 @@ export default function EventosPublicados({ onAbrir }) {
     try {
       const catalogo = await consultar("/rest/v1/rpc/pdv_catalogo", { p_id: selecionado, p_pin: pin });
       if (!catalogo) { setAviso("Confira a senha e se o evento continua publicado."); return; }
+      await conectarMaquina({ evento: selecionado, pin });
       onAbrir(selecionado, catalogo);
     } catch { setAviso("Não foi possível baixar o evento. Tente novamente."); }
     finally { setOcupado(false); }

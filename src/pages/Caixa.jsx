@@ -360,6 +360,8 @@ export default function Caixa({
     const semEsse = meta.filter((x) => String(x?.nome || "").trim() !== eventoNome);
     semEsse.unshift({
       nome: eventoNome,
+      abertoEm: evento?.abertoEm,
+      rede: evento?.rede,
       encerradoEm: fecharAgora,
       produtos: evento.produtos || [],
       fechamento,
