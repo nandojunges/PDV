@@ -737,11 +737,18 @@ export default function Evento({
       >
         <div className="row space" style={{ flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
           <div style={{ fontSize: 22, fontWeight: 950 }}>Evento</div>
-          <a href="https://pdv-copa-sao-lourenco.vercel.app"
+          <a href="https://copa-saturno-pdv.rifelatch.chatgpt.site"
             style={{ ...btn("soft"), textDecoration: "none" }}>Ver site do PDV ↗</a>
         </div>
 
         <div style={{ display: "grid", gap: 10 }}>
+          <EventosPublicados bloqueado={eventoAberto || readOnly} onAbrir={(id, catalogo) => {
+            const produtos = catalogo.produtos.map(normalizarProdutoModelo);
+            if (!produtos.length || produtos.some(produto => !produto)) {
+              throw new Error("Confira os produtos e preços no painel antes de abrir o evento.");
+            }
+            abrirEvento(catalogo.nome, { produtos, rede: { eventoPublicadoId: id } });
+          }} />
           <div>
             <div style={{ fontSize: 13, fontWeight: 800, color: "#6b7280", marginBottom: 6 }}>
               Nome do evento
@@ -766,7 +773,7 @@ export default function Evento({
                 abrirLocal();
               }}
             >
-              Abrir evento
+              Abrir evento na maquininha
             </button>
 
             {eventoAberto && !readOnly && <button style={btn("soft")} onClick={encerrarSemCaixa}>Encerrar evento sem caixa aberto</button>}
@@ -779,11 +786,6 @@ export default function Evento({
               </button>
             )}
           </div>
-
-          {!eventoAberto && !readOnly && <EventosPublicados onAbrir={(id, catalogo) => {
-            const produtos = catalogo.produtos.map(normalizarProdutoModelo).filter(Boolean);
-            abrirEvento(catalogo.nome, { produtos, rede: { eventoPublicadoId: id } });
-          }} />}
 
           <div style={{ marginTop: 2 }}>
             <div style={{ fontWeight: 900, fontSize: 14 }}>Status</div>

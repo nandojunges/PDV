@@ -30,9 +30,9 @@ export default function NomeMaquininha({ ajustes, setAjustes }) {
   }
 
   return (
-    <Card title="Identificação da maquininha">
+    <Card title="Nome da maquininha">
       <form onSubmit={salvar} style={{ display: "grid", gap: 8 }}>
-        <label htmlFor="nome-maquininha">Nome da maquininha</label>
+        <label htmlFor="nome-maquininha">Nome que aparece nos relatórios</label>
         <input id="nome-maquininha" className="input" maxLength={48} placeholder="Ex.: Maquininha 1"
           value={nome} onChange={event => { setNome(event.target.value); setSalvo(false); }} />
         <button className="btn" type="submit" disabled={!nome.trim()}>Salvar nome</button>
