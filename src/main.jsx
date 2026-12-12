@@ -1,9 +1,13 @@
 import React from "react";
+import { Capacitor, CapacitorHttp } from "@capacitor/core";
+import { usarHttpAndroid } from "../hub/conexao.js";
 import ReactDOM from "react-dom/client";
 import App from "./app/App.jsx";
 import { preloadProductIcons } from "./components/ProductIcon";
 import "./styles/base.css";
 import "./styles/pos.css";
+
+if(Capacitor.getPlatform() === "android") usarHttpAndroid(CapacitorHttp);
 
 function shouldUseLowPerformanceMode() {
   if (typeof window === "undefined") return false;

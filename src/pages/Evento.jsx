@@ -783,7 +783,7 @@ export default function Evento({
             if (!produtos.length || produtos.some(produto => !produto)) {
               throw new Error("Confira os produtos e preços no painel antes de abrir o evento.");
             }
-            abrirEvento(catalogo.nome, { produtos, rede: { eventoPublicadoId: id, rev:catalogo.rev || 0 } });
+            return abrirEvento(catalogo.nome, { produtos, rede: { eventoPublicadoId: id, rev:catalogo.rev || 0 } });
           }} />}
 
 

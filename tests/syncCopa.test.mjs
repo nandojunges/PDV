@@ -10,7 +10,7 @@ test('venda, produto e devolução offline seguem juntos na reconexão, sem dupl
  const salvar=(x,y)=>localStorage.setItem(x,JSON.stringify(y));
  globalThis.fetch=async(url,o)=>{
   const {acao,dados}=JSON.parse(o.body);
-  assert.equal(new URL(url).hostname,'pdv-copa-sao-lourenco.vercel.app');
+  assert.equal(new URL(url).hostname,'copa-saturno-pdv.rifelatch.chatgpt.site');
   if(acao==='conectar')return Response.json({nome:'Baile',rev:0});
   posts.push(dados);
   return Response.json({id:'e'});

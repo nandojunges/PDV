@@ -9,7 +9,7 @@ export default function TopBar({ evento, tab, onTabClick, allowedTabs, notice })
       <div className="row space topbarRow">
         <div className="topbarLeft">
           <div className="topTitle">
-            PDV São Lourenço · v{import.meta.env.VITE_PDV_VERSION || "1.3"}
+            PDV São Lourenço · v{import.meta.env.VITE_PDV_VERSION || "1.4"}
             <span className="topDeveloper">Fernando Junges {import.meta.env.VITE_PDV_REV && " · " + import.meta.env.VITE_PDV_REV}</span>
           </div>
 

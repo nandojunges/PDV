@@ -15,7 +15,7 @@ export async function conectarMaquina(credenciais) {
     localStorage.setItem(prefixo+'acesso',JSON.stringify(config));
   }
   const ok=await painelPDV('conectar',credenciais,config.token);
-  if(!ok) throw new Error('Confira o código ou a senha e tente novamente.');
+  if(!ok) throw new Error(credenciais.evento ? "Senha incorreta ou evento encerrado. Confira os 8 dígitos." : "Confira o código e tente novamente.");
   if(credenciais.codigo) config.geral=true;
   if(credenciais.evento) config.eventos=[...new Set([...(config.eventos||[]),credenciais.evento])];
   localStorage.setItem(prefixo+'acesso',JSON.stringify(config));
@@ -55,7 +55,7 @@ async function sincronizar() {
         ({nome,preco,iconKey,tipo,comboQtd,ativo,isBarril})=>({nome,preco,iconKey,tipo,comboQtd,ativo,isBarril}));
       resumo.extrato=extratoTerminal(vendasLocais, f?.movimentosFichas || (evento===aberto?caixa.movimentos:[]) || []);
       const versao=Math.max(Date.now(),(anterior.versao || 0)+1);
-      const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),9000);
+      const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),22000);
       try {
         const {id,catalogo}=await painelPDV('enviar',{v2:true,evento:remoto || anterior.id || null,nome:evento.nome,data,maquina,versao,resumo},config.token,controller.signal);
         if(remoto && evento===aberto && catalogo?.publicado && catalogo.rev>(evento.rede.rev||0)){
