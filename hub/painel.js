@@ -2,9 +2,14 @@ import { painelPDV } from './conexao.js';
 const el = id => document.getElementById(id);
 const slot = 'pdv_admin_v1';
 const candidato = new URLSearchParams(location.hash.slice(1)).get('painel');
-if (candidato) history.replaceState(null,'',location.pathname);
-const chave = candidato || localStorage.getItem(slot);
-const api = (acao,dados={}) => painelPDV(acao,dados,chave);
+function chaveSalva() {
+  try { return localStorage.getItem(slot); } catch { return null; }
+}
+const chave = candidato || chaveSalva();
+window.addEventListener('hashchange', () => {
+  if (new URLSearchParams(location.hash.slice(1)).get('painel')) location.reload();
+});
+const api = (acao,dados={}) => painelPDV(acao,dados,chave,undefined,'/api/pdv');
 const moeda = centavos => (Number(centavos || 0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const dataBR = data => data.split('-').reverse().join('/');
 let selecionado, sequencia=0, carregando=false;
@@ -75,7 +80,13 @@ async function atualizar() {
   carregando=true;
   try {
     const eventos=await api('eventos');
-    localStorage.setItem(slot,chave);el('acesso').hidden=true;el('painel').hidden=false;
+    if (candidato && location.hash) {
+      try {
+        localStorage.setItem(slot,chave);
+        history.replaceState(null,'',location.pathname+location.search);
+      } catch { /* O link pessoal continua válido com armazenamento desativado. */ }
+    }
+    el('acesso').hidden=true;el('painel').hidden=false;
     const lista=el('eventos'), online=el('conectados');lista.replaceChildren();online.replaceChildren();
     for(const evento of eventos){
       const item=no('li'), botao=no('button',null,'evento'), nome=no('span'), saldo=no('span');
