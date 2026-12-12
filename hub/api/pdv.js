@@ -62,11 +62,21 @@ async function enviar(pool,token,d){
   const db=await pool.connect();
   try{
     await db.query('begin');
+    const hash=createHash('sha256').update(token).digest('hex');
+    // A general history import never grants access to an event with a PIN.
+    if(d.evento){
+      const permit=await db.query(`select 1 from public.pdv_eventos e
+        where id=$1 and (pin_hash='' or exists(
+          select 1 from pdv_privado.vinculos v where v.evento=e.id and v.hash=$2))`,[d.evento,hash]);
+      if(!permit.rowCount)throw Object.assign(Error(),{code:'42501'});
+    }else{
+      const conflict=await db.query(`select 1 from public.pdv_eventos where nome=trim($1) and data_evento=$2 and pin_hash<>''`,[d.nome,d.data]);
+      if(conflict.rowCount)throw Object.assign(Error(),{code:'42501'});
+    }
     const {extrato=[],...resumo}=d.resumo;
     if(!Array.isArray(extrato))throw Object.assign(Error(),{code:'P0001'});
     const {rows:[{id}]}=await db.query('select pdv_privado.pdv_sincronizar($1,$2,$3,$4,$5,$6,$7) as id',
       [token,d.evento,d.nome,d.data,d.maquina,d.versao,resumo]);
-    const hash=createHash('sha256').update(token).digest('hex');
     await db.query(`update pdv_privado.relatorios set resumo=jsonb_set(resumo,'{extrato}',$4::jsonb)
       where evento=$1 and hash=$2 and versao=$3 and resumo->>'estado'=$5`,[id,hash,d.versao,JSON.stringify(extrato),resumo.estado]);
     const cat=d.v2&&d.evento?await catalogo(db,id):null;
@@ -105,6 +115,7 @@ export default async function handler(req, res) {
     const pool=await banco();
     let consulta;
     if (acao === 'conectar') {
+      if(dados.evento && (dados.codigo || !/^[0-9]{8}$/.test(String(dados.pin||''))))return res.json(false);
       consulta = await pool.query('select pdv_privado.pdv_vincular($1,$2,$3,$4) as resultado',[token,dados.codigo || null,dados.evento || null,dados.pin || null]);
       if(dados.v2 && dados.evento && consulta.rows[0].resultado)return res.json(await catalogo(pool,dados.evento));
     } else if (acao === 'enviar') {
