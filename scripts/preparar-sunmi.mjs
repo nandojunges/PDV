@@ -1,6 +1,14 @@
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {join} from 'node:path';
+import {join,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+import {createReadStream} from 'node:fs';
+async function sha(file){
+ const h=createHash('sha256');
+ for await(const data of createReadStream(file))h.update(data);
+ return h.digest('hex');
+}
 import {setTimeout as wait} from 'node:timers/promises';
 
 function run(file,args,options={}){
@@ -37,21 +45,42 @@ async function update(root){
  if(!online)throw Error('Conecte uma única Sunmi com depuração USB autorizada e abra o assistente novamente.');
  const serial=String(run(adb,['-d','get-serialno'],{stdio:'pipe'})).trim();
  const target=(args,options={})=>run(adb,['-s',serial,...args],options);
- const pdv=String(target(['shell','pm','path','com.pdvsaoloureco.app'],{stdio:'pipe'}));
- const manufacturer=String(target(['shell','getprop','ro.product.manufacturer'],{stdio:'pipe'})).trim();
- if(!pdv.includes('package:')&&!/sunmi/i.test(manufacturer))throw Error('O dispositivo conectado não foi identificado como a Sunmi do PDV.');
+ const id='com.pdvsaoloureco.app';
+ const read=(...args)=>String(target(['shell',...args],{stdio:'pipe',timeout:15000})).trim();
+ const prop=name=>read('getprop',name);
+ const version=()=>read('dumpsys','package',id).match(/versionName=([^\s]+)/)?.[1];
+ const before=version();
+ if(!before&&!/sunmi/i.test(prop('ro.product.manufacturer')))throw Error('Aparelho não reconhecido como Sunmi do PDV.');
+ console.log('Aparelho:',prop('ro.product.model'),'| Versão antes:',before||'não instalada');
  mkdirSync(root,{recursive:true});
- const repo=mkdtempSync(join(root,'atualizacao-'));
+ const temp=mkdtempSync(join(root,'pdv-'));
+ const local=process.argv.includes('--checkout');
+ const repo=local?dirname(dirname(fileURLToPath(import.meta.url))):join(temp,'main');
  try{
- run('git',['clone','--depth','1','--branch','main','https://github.com/nandojunges/PDV.git',repo]);
- const options={cwd:repo,env:{...process.env,JAVA_HOME:jdk,ANDROID_HOME:sdk,ANDROID_SDK_ROOT:sdk}};
+ const remote='https://github.com/nandojunges/PDV.git';
+ if(!local)run('git',['clone','--depth','1','--branch','main',remote,repo]);
+ const git=(...args)=>String(run('git',args,{cwd:repo,stdio:'pipe'})).trim();
+ const rev=git('rev-parse','HEAD');
+ if(git('remote','get-url','origin')!==remote||git('rev-parse','origin/main')!==rev||git('status','--porcelain'))throw Error('Use uma cópia limpa da main do PDV.');
+ const gradle=readFileSync(join(repo,'android','app','build.gradle'),'utf8');
+ const expected=gradle.match(/versionName\s+"([^"]+)"/)?.[1];
+ if(!expected)throw Error('Não foi possível identificar a versão do projeto.');
+ console.log('Compilando PDV',expected,'| main',rev.slice(0,8),'|',repo);
+ const options={cwd:repo,env:{...process.env,JAVA_HOME:jdk,ANDROID_HOME:sdk,ANDROID_SDK_ROOT:sdk,VITE_PDV_VERSION:expected,VITE_PDV_REV:rev.slice(0,8)}};
  const cmd=(command)=>run('cmd.exe',['/d','/c',command],options);
  cmd('npm.cmd ci --no-fund --no-audit');
  cmd('npm.cmd run android:build');
+ const web=join(repo,'dist'),assets=join(repo,'android','app','src','main','assets','public');
+ const html=readFileSync(join(web,'index.html'),'utf8');
+ const js=html.match(/src="(?:\.\/|\/)?(assets\/[^"]+\.js)"/)?.[1];
+ if(!js||!readFileSync(join(web,js),'utf8').includes(rev.slice(0,8)))throw Error('O build não contém a revisão esperada.');
+ for(const file of ['index.html',js]){
+   if(await sha(join(web,file))!==await sha(join(assets,file)))throw Error('O Capacitor não copiou a versão atual.');
+ }
  cmd('android\\gradlew.bat -p android assembleDebug');
  const out=join(repo,'android','app','build','outputs','apk','debug');
- const {elements}=JSON.parse(readFileSync(join(out,'output-metadata.json'),'utf8'));
- const prop=(name)=>String(target(['shell','getprop',name],{stdio:'pipe'})).trim();
+ const {elements,applicationId}=JSON.parse(readFileSync(join(out,'output-metadata.json'),'utf8'));
+
  const abis=(prop('ro.product.cpu.abilist')||prop('ro.product.cpu.abi')).split(',');
  let apk;
  for(const abi of abis){
@@ -60,13 +89,24 @@ async function update(root){
  }
  apk??=elements.find(e=>!e.filters.length);
  if(!apk)throw Error('Nenhum APK compatível com a Sunmi conectada.');
- target(['install','-r',join(out,apk.outputFile)]);
- target(['shell','am','start','-n','com.pdvsaoloureco.app/.MainActivity']);
- }finally{try{rmSync(repo,{recursive:true,force:true,maxRetries:2})}catch{}}
- console.log('PDV atualizado. Pode usar o cabo ou o Wi-Fi com internet.');
+ if(applicationId!==id||apk.versionName!==expected)throw Error('O APK não corresponde à versão esperada.');
+ const file=join(out,apk.outputFile);
+ console.log('Instalando',apk.outputFile,'sem apagar dados...');
+ target(['install','-r',file]);
+ const after=version();
+ const installed=read('pm','path',id).split(/\r?\n/).find(x=>x.startsWith('package:')&&x.endsWith('/base.apk'))?.slice(8);
+ if(!installed||after!==expected)throw Error('Instalação não confirmada. Versão lida: '+(after||'indisponível'));
+ const copy=join(temp,'conferencia.apk');
+ target(['pull',installed,copy]);
+ if(await sha(file)!==await sha(copy))throw Error('O APK instalado difere do arquivo gerado.');
+ console.log('APK confirmado por SHA-256 | PDV '+after+' | '+rev.slice(0,8));
+ target(['shell','am','start','-W','-n',id+'/.MainActivity']);
+ }finally{try{rmSync(temp,{recursive:true,force:true,maxRetries:2})}catch{}}
+ console.log('Atualização confirmada. Confira a versão no topo da tela.');
 }
 try{
  const paths=mainPaths();
  if(process.argv.includes('--desativar'))disable(paths);
  else await update(paths.root);
 }catch(error){console.error('Não foi possível concluir:',error.message);process.exitCode=1}
+
