@@ -1,4 +1,4 @@
-import {sessaoAtual,removerSessao} from '../src/services/conta.js';
+import {sessaoAtual} from '../src/services/conta.js';
 const copa='https://copa-saturno-pdv.rifelatch.chatgpt.site/sunmi';
 const direto='https://pdv-copa-sao-lourenco.vercel.app/api/pdv';
 let nativo;
@@ -41,14 +41,16 @@ async function enviar(url,acao,dados,token,sinal,android,ms){
 
 export async function painelPDV(acao,dados,token,sinal){
  const acesso=acao==='entrar'||acao==='cadastrar';
- if(!acesso&&!sessaoAtual?.sessao)throw Error('Entre na sua conta.');
+ const saidaPendente=acao==='sair'&&!!dados.reciboSaida;
+ if(!acesso&&!saidaPendente&&!sessaoAtual?.sessao)throw Error('Entre na sua conta.');
+ dados={...dados,cliente:'sunmi'};
  if(token)dados={...dados,terminal:token};
- token=acesso?'':sessaoAtual.sessao;
+ token=acesso||saidaPendente?'':sessaoAtual.sessao;
  const tentativas=nativo?[[copa,true,6500],[copa,false,5000],[direto,true,7500]]:[[copa,false,8500],[direto,false,8500]];
  for(const [url,android,ms] of tentativas){
   if(sinal?.aborted)break;
   try{return await enviar(url,acao,dados,token,sinal,android,ms)}
-  catch(e){if(e.status===401&&!acesso&&acao!=='sair')removerSessao();if(e.status)throw e;if(acao==='cadastrar')break}
+  catch(e){if(e.status)throw e;if(acao==='cadastrar')break}
  }
  throw Error('O serviço da Copa não respondeu. Tente atualizar ou use outra rede.');
 }

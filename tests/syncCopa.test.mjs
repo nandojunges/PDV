@@ -2,12 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 
-test('venda, produto e devolução offline seguem juntos na reconexão, sem duplicar o saldo',async()=>{
- const dados=new Map(),posts=[];
+function prepararAmbiente(){
+ const dados=new Map();
  globalThis.window=new EventTarget();
  globalThis.document=new EventTarget();
  Object.defineProperty(globalThis,'localStorage',{value:{getItem:x=>dados.get(x),setItem:(x,y)=>dados.set(x,y)},configurable:true});
  dados.set('copa_conta_v1',JSON.stringify({sessao:'s'.repeat(64),conta:{id:'a'}}));
+}
+
+test('venda, produto e devolução offline seguem juntos na reconexão, sem duplicar o saldo',async()=>{
+ prepararAmbiente();
+ const posts=[];
  const {conectarMaquina,acompanharPainel,agendarEnvio}=await import('../src/services/painelSync.js');
  const {LS_KEYS:k}=await import('../src/storage/keys.js');
  const salvar=(x,y)=>localStorage.setItem(x,JSON.stringify(y));
@@ -36,4 +41,16 @@ test('venda, produto e devolução offline seguem juntos na reconexão, sem dupl
    assert.equal(resumo.itens[0].vendidas,4);assert.equal(resumo.itens[0].devolvidas,3);
   }
  }finally{limpar()}
+});
+test('evento marcado somente local não envia as vendas mesmo com conexão',async()=>{
+ prepararAmbiente();
+ const {LS_KEYS:k}=await import('../src/storage/keys.js');
+ const {agendarEnvio}=await import('../src/services/painelSync.js');
+ const evento={nome:'Festa local',abertoEm:new Date().toISOString(),somenteLocal:true};
+ localStorage.setItem(k.evento,JSON.stringify(evento));
+ localStorage.setItem(k.caixa,JSON.stringify({abertura:0}));
+ localStorage.setItem(k.eventosMeta,JSON.stringify([{...evento,nome:'Festa anterior',encerradoEm:evento.abertoEm}]));
+ let envios=0;globalThis.fetch=async()=>{envios++;return Response.json({id:'e'})};
+ agendarEnvio();await new Promise(resolve=>setTimeout(resolve,400));
+ assert.equal(envios,0);
 });

@@ -1,14 +1,24 @@
 import React from "react";
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
-import { usarHttpAndroid } from "../hub/conexao.js";
+import { usarHttpAndroid,painelPDV } from "../hub/conexao.js";
 import ReactDOM from "react-dom/client";
 import Acesso from "./components/Acesso.jsx";
-import {sessaoAtual,chaveSessao} from "./services/conta.js";
+import {sessaoAtual,chaveSessao,concluirSaidas} from "./services/conta.js";
 import { preloadProductIcons } from "./components/ProductIcon";
 import "./styles/base.css";
 import "./styles/pos.css";
 
 if(Capacitor.getPlatform() === "android") usarHttpAndroid(CapacitorHttp);
+
+// Reconcile the server in the background. Local startup never awaits the network.
+function reconectar(){
+  if(navigator.onLine===false)return;
+  concluirSaidas(painelPDV).catch(()=>{});
+  if(sessaoAtual?.sessao&&!sessaoAtual.reciboSaida)painelPDV('lista',{}).catch(()=>{});
+}
+reconectar();
+window.addEventListener('online',reconectar);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)reconectar()});
 
 function shouldUseLowPerformanceMode() {
   if (typeof window === "undefined") return false;

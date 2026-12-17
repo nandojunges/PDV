@@ -362,6 +362,7 @@ export default function Caixa({
       nome: eventoNome,
       abertoEm: evento?.abertoEm,
       rede: evento?.rede,
+      somenteLocal: evento?.somenteLocal,
       encerradoEm: fecharAgora,
       produtos: evento.produtos || [],
       fechamento,

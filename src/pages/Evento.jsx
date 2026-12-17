@@ -426,7 +426,7 @@ export default function Evento({
     if (!window.confirm("Encerrar este evento e guardar o cardápio e o histórico?")) return;
     const resumo = calcularCaixaDoEvento(evento.nome);
     const encerradoEm = new Date().toISOString();
-    const registro = { nome:evento.nome, rede:evento.rede, abertoEm:evento.abertoEm, encerradoEm, produtos:produtosEvento,
+    const registro = { nome:evento.nome, rede:evento.rede, somenteLocal:evento.somenteLocal, abertoEm:evento.abertoEm, encerradoEm, produtos:produtosEvento,
       fechamento:{abertoEm:null, fechadoEm:encerradoEm, abertura:null, pagamentosGeral:resumo.resumo.porPagamento,
         totalVendidoGeral:resumo.resumo.total, itensGeral:resumo.itensResumo, totalSangrias:resumo.sangrias,
         movimentos:caixa?.movimentos||[], saldoDinheiroFinal:resumo.saldoDinheiroEsperado} };

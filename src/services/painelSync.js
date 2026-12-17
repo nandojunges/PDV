@@ -42,6 +42,7 @@ async function sincronizar() {
     const ajustes=loadJSON(LS_KEYS.ajustes,{});
     const maquina=ajustes.nomeMaquina || 'Maquininha '+config.token.slice(-4).toUpperCase();
     for(const evento of eventos) {
+      if(evento.somenteLocal) continue;
       const remoto=evento.rede?.eventoPublicadoId || null;
       if(remoto && !config.eventos?.includes(remoto)) continue;
       const f=evento.fechamento;

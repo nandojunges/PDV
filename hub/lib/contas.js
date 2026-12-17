@@ -39,17 +39,26 @@ export async function autenticar(db,acao,d) {
   }
   await db.query('delete from pdv_privado.sessoes where expira<=now()');
   const sessao=randomBytes(32).toString('hex');
-  await db.query("insert into pdv_privado.sessoes values($1,$2,now()+interval '180 days')",[hash(sessao),row.id]);
-  return {sessao,conta:row};
+  const terminal=d.cliente==='sunmi';
+  const recibo=hash(sessao);
+  await db.query(`insert into pdv_privado.sessoes (hash,conta,expira)
+    values($1,$2,case when $3::boolean then 'infinity'::timestamptz else now()+interval '180 days' end)`,
+    [recibo,row.id,terminal]);
+  return terminal?{sessao,conta:row,reciboSaida:recibo}:{sessao,conta:row};
 }
 
-export async function identificar(db,token){
+export async function identificar(db,token,terminal=false){
   if(!/^[a-f0-9]{64}$/.test(token)) throw falha(401,'Entre com seu e-mail e senha.');
   const {rows:[row]}=await db.query(`select c.id,c.administrador from pdv_privado.sessoes s
     join pdv_privado.contas c on c.id=s.conta where s.hash=$1 and s.expira>now()`,[hash(token)]);
   if(!row) throw falha(401,'Entre novamente com seu e-mail e senha.');
   await db.query("select set_config('pdv.conta',$1,true)",[row.id]);
-  await db.query(`update pdv_privado.sessoes set expira=now()+interval '180 days'
-    where hash=$1 and expira<now()+interval '179 days'`,[hash(token)]);
+  // Upgrade an active session from an earlier APK when it next connects.
+  if(terminal){
+    await db.query("update pdv_privado.sessoes set expira='infinity' where hash=$1 and isfinite(expira)",[hash(token)]);
+  }else{
+    await db.query(`update pdv_privado.sessoes set expira=now()+interval '180 days'
+      where hash=$1 and expira<now()+interval '179 days'`,[hash(token)]);
+  }
   return row;
 }

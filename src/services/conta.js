@@ -14,7 +14,25 @@ export function salvarSessao(sessao){
   localStorage.setItem(chaveSessao,JSON.stringify(sessao));
   location.reload();
 }
-export function removerSessao(){
+const prefixoSaida='copa_sair_pendente:';
+
+export async function removerSessao(){
+  let recibo=sessaoAtual?.reciboSaida;
+  if(!recibo && sessaoAtual?.sessao){
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sessaoAtual.sessao));
+    recibo=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  if(recibo)localStorage.setItem(prefixoSaida+recibo,'1');
   if(recuperar()?.sessao===sessaoAtual?.sessao)localStorage.removeItem(chaveSessao);
   location.reload();
+}
+
+export async function concluirSaidas(enviar){
+  if(navigator.onLine===false)return;
+  for(const chave of Object.keys(localStorage)){
+    if(!chave.startsWith(prefixoSaida))continue;
+    const reciboSaida=chave.slice(prefixoSaida.length);
+    const ok=await enviar('sair',{reciboSaida});
+    if(ok===true)localStorage.removeItem(chave);
+  }
 }

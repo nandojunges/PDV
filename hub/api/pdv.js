@@ -97,7 +97,8 @@ async function eventos(db,acao,d,conta){
 
 export async function processar(pool,acao,d,token,ip){
   const login=['entrar','cadastrar'].includes(acao);
-  if(!login&&!/^[a-f0-9]{64}$/.test(token))throw falha(401,'Entre com seu e-mail e senha.');
+  const saidaPendente=acao==='sair' && !token && /^[a-f0-9]{64}$/.test(d.reciboSaida||'');
+  if(!login&&!saidaPendente&&!/^[a-f0-9]{64}$/.test(token))throw falha(401,'Entre com seu e-mail e senha.');
   const db=await pool.connect();
   try{
     if(login){
@@ -108,8 +109,12 @@ export async function processar(pool,acao,d,token,ip){
     await db.query('begin');
     let out;
     if(login)out=await autenticar(db,acao,d);
-    else {
-      const conta=await identificar(db,token);
+    else if(saidaPendente){
+      // This receipt only revokes one session. It cannot authorize a PDV request.
+      await db.query('delete from pdv_privado.sessoes where hash=$1',[d.reciboSaida]);
+      out=true;
+    }else {
+      const conta=await identificar(db,token,d.cliente==='sunmi');
       if(acao==='sair'){
         await db.query('delete from pdv_privado.sessoes where hash=$1',[hash(token)]);
         out=true;

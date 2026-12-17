@@ -7,7 +7,7 @@ test('listar, selecionar e conectar pelo Android sem enviar a senha na busca',as
  usarHttpAndroid({request:async({url,data})=>{
   chamadas++;assert.equal(data.sessao,'s'.repeat(64));assert.equal(url,'https://copa-saturno-pdv.rifelatch.chatgpt.site/sunmi');
   if(data.acao==='lista'){
-   assert.deepEqual(data.dados,{});
+   assert.deepEqual(data.dados,{cliente:'sunmi'});
    return {status:200,data:[{id:'a',nome:'Baile'},{id:'b',nome:'Almoço'}]};
   }
   assert.equal(data.dados.evento,'b');
@@ -29,4 +29,9 @@ test('recurso alternativo direto quando o painel está indisponível',async()=>{
  usarHttpAndroid({request:async({url})=>url.includes('vercel.app')?{status:200,data:[{nome:'Teste'}]}:{status:502}});
  global.fetch=async()=>Response.json({}, {status:502});
  assert.equal((await listarEventos())[0].nome,'Teste');
+});
+test('uma recusa do servidor não remove o acesso ao caixa local',async()=>{
+ usarHttpAndroid({request:async()=>({status:401,data:{erro:'Sessão indisponível no servidor.'}})});
+ await assert.rejects(listarEventos(),{status:401});
+ assert.ok(localStorage.getItem('copa_conta_v1'));
 });

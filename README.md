@@ -61,9 +61,11 @@ Para atualizar o aplicativo Android, use o computador em que o APK anterior foi 
 
 Cada ficha é enviada como uma imagem de 384 pontos. O aplicativo registra quando o serviço da impressora aceita as duas imagens. Se a impressora informar falha, confira o papel e solicite a reimpressão no computador. Em modelos que exigem confirmação manual, a opção permanece disponível na tela de fichas da Sunmi.
 
-## Acesso por conta (PDV 1.5)
+## Acesso por conta (PDV 1.6)
 
 O painel e a maquininha usam o mesmo cadastro. A primeira entrada exige internet. O evento conectado, o nome do terminal, as vendas e as devoluções são guardados por conta no aparelho. A lista de eventos publicados exige uma sessão válida e a conexão a cada evento continua pedindo seu PIN de oito dígitos.
+
+Depois do primeiro login, a sessão da Sunmi fica salva até o operador escolher **Sair da conta** em Ajustes. Abrir um evento diretamente na maquininha guarda esse novo evento apenas nela. Para compartilhar um evento, publique-o no painel e use **Conectar a um evento** enquanto houver internet. Depois de baixar o evento, o caixa pode funcionar offline e enviar as movimentações quando a rede voltar.
 
 Para ativar uma instalação existente, aplique a migração `contas_pdv` no banco do PDV e implante a API de `hub/` e o painel em conjunto antes de distribuir a versão Android. Os eventos do antigo painel sem proprietário e as chaves locais das versões anteriores pertencem à conta administradora reservada. Ela pode operar o caixa como qualquer outra.
 

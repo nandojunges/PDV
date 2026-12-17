@@ -1,5 +1,4 @@
 import {sessaoAtual,removerSessao,chaveDaConta} from '../services/conta.js';
-import {painelPDV} from '../../hub/conexao.js';
 // src/app/App.jsx
 import React, {
   Suspense,
@@ -282,6 +281,7 @@ export default function App() {
       abertoEm,
       produtos: [],
       modo,
+      somenteLocal: !rede?.eventoPublicadoId,
       rede,
       itensFinalizados: false,
       produtosConfirmados: false,
@@ -532,8 +532,7 @@ export default function App() {
             ) : <p className="muted">Finalize os produtos para ajustar as fichas de venda.</p>}
             <footer className="conta-rodape"><span>{sessaoAtual.conta.email}</span><button type="button" onClick={async()=>{
               if(!confirm('Sair da conta nesta maquininha?'))return;
-              try{if(navigator.onLine!==false)await painelPDV('sair',{})}
-              finally{removerSessao()}
+              await removerSessao();
             }}>Sair da conta</button></footer>
           </>
         )}
