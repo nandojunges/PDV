@@ -30,9 +30,16 @@ async function evento(db,id){
 async function eventos(db,acao,d,conta){
   if(acao==='lista'||acao==='painel'){
     const {rows}=await db.query(`select id,nome,data_evento::text,publicado from public.pdv_eventos
-      where ($1::boolean=false or publicado) order by data_evento desc,nome`,[acao==='lista']);
+      where pin_hash<>'' and ($1::boolean=false or publicado) order by data_evento desc,nome`,[acao==='lista']);
     if(acao==='lista') return rows;
-    const id=d.id||rows.find(e=>e.publicado)?.id||rows[0]?.id;
+    let id=d.id;
+    if(id && !rows.some(e=>e.id===id)){
+      // An already-open panel may still have an imported event selected.
+      const old=await db.query("select id from public.pdv_eventos where id=$1 and pin_hash=''",[id]);
+      if(!old.rowCount)throw falha(404,'Evento indisponível nesta conta.');
+      id=null;
+    }
+    id=id||rows.find(e=>e.publicado)?.id||rows[0]?.id;
     if(!id)return {eventos:rows,linhas:[]};
     const cat=await evento(db,id);
     const {rows:linhas}=await db.query(`select left(hash,8) as codigo,nome,visto,resumo,
@@ -64,9 +71,9 @@ async function eventos(db,acao,d,conta){
   if(!/^[a-f0-9]{64}$/.test(d.terminal||''))throw falha(400,'Identificação da maquininha inválida.');
   // Existing administrator terminals retain the hash already present in their reports.
   const maquina=hash(conta.administrador?d.terminal:conta.id+':'+d.terminal);
-  await db.query('insert into pdv_privado.maquinas(hash,conta_id) values($1,$2) on conflict do nothing',[maquina,conta.id]);
   if(acao==='conectar'){
     if(!d.evento||!/^\d{8}$/.test(d.pin||''))return false;
+    await db.query('insert into pdv_privado.maquinas(hash,conta_id) values($1,$2) on conflict do nothing',[maquina,conta.id]);
     const {rowCount}=await db.query(`insert into pdv_privado.vinculos(hash,evento)
       select $1,id from public.pdv_eventos where id=$2 and publicado and pin_hash<>'' and pin_hash=extensions.crypt($3,pin_hash)
       on conflict(hash,evento) do update set hash=excluded.hash`,[maquina,d.evento,d.pin]);
@@ -76,23 +83,19 @@ async function eventos(db,acao,d,conta){
   if(!r||!['aberto','fechado'].includes(r.estado)||!Array.isArray(r.itens)||!Array.isArray(r.extrato)||
     ![r.bruto,r.reembolso].every(v=>Number.isSafeInteger(v)&&v>=0)||!Number.isSafeInteger(d.versao)||d.versao<1)
     throw falha(400,'Resumo da maquininha inválido.');
-  let id=d.evento;
-  if(id){
-    const found=await db.query(`select id from public.pdv_eventos e where id=$1 and
-      (pin_hash='' or exists(select 1 from pdv_privado.vinculos v where v.evento=e.id and v.hash=$2))`,[id,maquina]);
-    if(!found.rowCount)throw falha(403,'Conecte esta maquininha ao evento.');
-  }else{
-    const imported=await db.query(`insert into public.pdv_eventos as e(conta_id,nome,data_evento,publicado,produtos,pin_hash)
-      values($1,trim($2),$3,false,'[]','') on conflict(conta_id,nome,data_evento) do update set nome=excluded.nome
-      where e.pin_hash='' returning id`,[conta.id,d.nome,d.data]);
-    if(!imported.rowCount)throw falha(409,'Já existe um evento publicado com esse nome e data.');
-    id=imported.rows[0].id;
-  }
+  const id=d.evento;
+  // Older APKs retry closed reports unless the server acknowledges them.
+  if(!id)return {id:null,catalogo:null};
+  const {rows:[destino]}=await db.query(`select pin_hash='' as importado,
+    exists(select 1 from pdv_privado.vinculos v where v.evento=e.id and v.hash=$2) as vinculado
+    from public.pdv_eventos e where id=$1`,[id,maquina]);
+  if(destino?.importado)return {id:null,catalogo:null};
+  if(!destino?.vinculado)throw falha(403,'Conecte esta maquininha ao evento.');
   await db.query(`insert into pdv_privado.relatorios as r(evento,hash,versao,nome,resumo) values($1,$2,$3,left($4,48),$5)
     on conflict(evento,hash) do update set versao=excluded.versao,nome=excluded.nome,resumo=excluded.resumo,visto=now()
     where excluded.versao>=r.versao and not(r.resumo->>'estado'='fechado' and excluded.resumo->>'estado'='aberto')`,
     [id,maquina,d.versao,d.maquina,r]);
-  return {id,catalogo:d.evento?await evento(db,id):null};
+  return {id,catalogo:await evento(db,id)};
 }
 
 export async function processar(pool,acao,d,token,ip){
