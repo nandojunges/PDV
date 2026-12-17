@@ -1,4 +1,4 @@
-import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {existsSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,rmSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -73,8 +73,9 @@ async function update(root){
  const web=join(repo,'dist'),assets=join(repo,'android','app','src','main','assets','public');
  const html=readFileSync(join(web,'index.html'),'utf8');
  const js=html.match(/src="(?:\.\/|\/)?(assets\/[^"]+\.js)"/)?.[1];
- if(!js||!readFileSync(join(web,js),'utf8').includes(rev.slice(0,8)))throw Error('O build não contém a revisão esperada.');
- for(const file of ['index.html',js]){
+ const chunks=readdirSync(join(web,'assets')).filter(name=>name.endsWith('.js')).map(name=>'assets/'+name);
+ if(!js||!chunks.includes(js)||!chunks.some(file=>readFileSync(join(web,file),'utf8').includes(rev.slice(0,8))))throw Error('O build não contém a revisão esperada.');
+ for(const file of ['index.html',...chunks]){
    if(await sha(join(web,file))!==await sha(join(assets,file)))throw Error('O Capacitor não copiou a versão atual.');
  }
  cmd('android\\gradlew.bat -p android assembleDebug');
