@@ -2,7 +2,8 @@ import React from "react";
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { usarHttpAndroid } from "../hub/conexao.js";
 import ReactDOM from "react-dom/client";
-import App from "./app/App.jsx";
+import Acesso from "./components/Acesso.jsx";
+import {sessaoAtual,chaveSessao} from "./services/conta.js";
 import { preloadProductIcons } from "./components/ProductIcon";
 import "./styles/base.css";
 import "./styles/pos.css";
@@ -25,11 +26,13 @@ if (shouldUseLowPerformanceMode()) {
   document.body.classList.add("low-performance");
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+const root=ReactDOM.createRoot(document.getElementById("root"));
+window.addEventListener('storage',e=>{if(e.key===chaveSessao||e.key===null)location.reload()});
+if(sessaoAtual?.conta?.id && sessaoAtual.sessao){
+  import("./app/App.jsx").then(({default:App})=>root.render(<React.StrictMode><App/></React.StrictMode>));
+}else{
+  root.render(<Acesso/>);
+}
 
 // Do not compete with first paint or block the first interaction.
 if (typeof window.requestIdleCallback === "function") {

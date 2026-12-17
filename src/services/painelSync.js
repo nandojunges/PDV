@@ -3,20 +3,22 @@ import { LS_KEYS } from "../storage/keys.js";
 import { loadJSON } from "../storage/storage.js";
 import { resumirTerminal, extratoTerminal } from "../domain/relatorioTerminal.js";
 
-const prefixo='pdv_painel_v1_';
+import {chaveDaConta} from './conta.js';
+const prefixo=chaveDaConta('pdv_painel_v1_');
 let timer, emEnvio=false, novamente=false;
-function configuracao() {return loadJSON(prefixo+'acesso',{});}
-export function vinculoGeral() {return Boolean(configuracao().geral);}
-export async function conectarMaquina(credenciais) {
-  const config=configuracao();
-  if(!config.token) {
-    const bytes=crypto.getRandomValues(new Uint8Array(32));
-    config.token=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+function configuracao() {
+  const config=loadJSON(prefixo+'acesso',{});
+  if(!config.token){
+    config.token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
     localStorage.setItem(prefixo+'acesso',JSON.stringify(config));
   }
+  return config;
+}
+export async function conectarMaquina(credenciais) {
+  const config=configuracao();
   const ok=await painelPDV('conectar',credenciais,config.token);
   if(!ok) throw new Error(credenciais.evento ? "Senha incorreta ou evento encerrado. Confira os 8 dígitos." : "Confira o código e tente novamente.");
-  if(credenciais.codigo) config.geral=true;
+
   if(credenciais.evento) config.eventos=[...new Set([...(config.eventos||[]),credenciais.evento])];
   localStorage.setItem(prefixo+'acesso',JSON.stringify(config));
   agendarEnvio();
@@ -41,7 +43,7 @@ async function sincronizar() {
     const maquina=ajustes.nomeMaquina || 'Maquininha '+config.token.slice(-4).toUpperCase();
     for(const evento of eventos) {
       const remoto=evento.rede?.eventoPublicadoId || null;
-      if(!config.geral && !config.eventos?.includes(remoto)) continue;
+      if(remoto && !config.eventos?.includes(remoto)) continue;
       const f=evento.fechamento;
       const data=diaLocal(evento.abertoEm || f?.abertoEm || evento.encerradoEm || f?.fechadoEm);
       if(!data||!evento.nome) continue;
