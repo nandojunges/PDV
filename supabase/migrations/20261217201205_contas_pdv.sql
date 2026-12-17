@@ -77,4 +77,10 @@ begin
  return 'https://copa-saturno-pdv.rifelatch.chatgpt.site/#ativar='||token;
 end; $$;
 revoke all on function pdv_privado.primeiro_acesso(text) from public,anon,authenticated,pdv_hub;
+alter table pdv_privado.contas enable row level security;
+create policy acesso_do_backend on pdv_privado.contas for all to pdv_hub using (true) with check (true);
+alter table pdv_privado.sessoes enable row level security;
+create policy acesso_do_backend on pdv_privado.sessoes for all to pdv_hub using (true) with check (true);
+alter table pdv_privado.tentativas enable row level security;
+create policy acesso_do_backend on pdv_privado.tentativas for all to pdv_hub using (true) with check (true);
 commit;
