@@ -1,3 +1,5 @@
+import {sessaoAtual,removerSessao,chaveDaConta} from '../services/conta.js';
+import {painelPDV} from '../../hub/conexao.js';
 // src/app/App.jsx
 import React, {
   Suspense,
@@ -357,7 +359,7 @@ export default function App() {
   }, [podeVoltar]);
 
 
-  const ouvirImpressora = fichas || Boolean(localStorage.getItem("pdv-fichas-codigo"));
+  const ouvirImpressora = sessaoAtual.conta.administrador && (fichas || Boolean(localStorage.getItem(chaveDaConta("pdv-fichas-codigo"))));
 
   return (
     <>
@@ -500,7 +502,7 @@ export default function App() {
           <>
             <NomeMaquininha ajustes={ajustes} setAjustes={setAjustes} />
             <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-              <Button small variant="ghost" onClick={abrirAcessoFichas}>Impressora dos sócios</Button>
+              {sessaoAtual.conta.administrador && <Button small variant="ghost" onClick={abrirAcessoFichas}>Impressora dos sócios</Button>}
             </div>
             {caixaAberto && <Devolucao vendas={vendas} evento={eventoTela} caixa={caixa} registrar={registrarMovimentoFicha}/>}
             {eventSettingsAvailable ? (
@@ -528,6 +530,11 @@ export default function App() {
                 />
               </Suspense>
             ) : <p className="muted">Finalize os produtos para ajustar as fichas de venda.</p>}
+            <footer className="conta-rodape"><span>{sessaoAtual.conta.email}</span><button type="button" onClick={async()=>{
+              if(!confirm('Sair da conta nesta maquininha?'))return;
+              try{if(navigator.onLine!==false)await painelPDV('sair',{})}
+              finally{removerSessao()}
+            }}>Sair da conta</button></footer>
           </>
         )}
       </main>

@@ -60,3 +60,17 @@ Para o cabo direto, mantenha a página da tesouraria aberta no Chrome ou Edge de
 Para atualizar o aplicativo Android, use o computador em que o APK anterior foi assinado. O assistente de atualização da tesouraria usa o Git, Node.js e Android Studio já instalados nesse computador.
 
 Cada ficha é enviada como uma imagem de 384 pontos. O aplicativo registra quando o serviço da impressora aceita as duas imagens. Se a impressora informar falha, confira o papel e solicite a reimpressão no computador. Em modelos que exigem confirmação manual, a opção permanece disponível na tela de fichas da Sunmi.
+
+## Acesso por conta (PDV 1.5)
+
+O painel e a maquininha usam o mesmo cadastro. A primeira entrada exige internet. O evento conectado, o nome do terminal, as vendas e as devoluções são guardados por conta no aparelho. A lista de eventos publicados exige uma sessão válida e a conexão a cada evento continua pedindo seu PIN de oito dígitos.
+
+Para ativar uma instalação existente, aplique a migração `contas_pdv` no banco do PDV e implante a API de `hub/` e o painel em conjunto antes de distribuir a versão Android. Os eventos do antigo painel sem proprietário e as chaves locais das versões anteriores pertencem à conta administradora reservada. Ela pode operar o caixa como qualquer outra.
+
+Para definir a primeira senha da conta reservada, execute no console SQL do proprietário:
+
+```sql
+select pdv_privado.primeiro_acesso('ferjunges@outlook.com');
+```
+
+Abra em particular o endereço retornado e defina a senha. O endereço é de uso único e expira em 24 horas. Outros usuários se cadastram diretamente no site ou na Sunmi com e-mail, senha e confirmação. O nome é opcional.

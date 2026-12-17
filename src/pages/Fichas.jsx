@@ -1,3 +1,4 @@
+import {chaveDaConta} from '../services/conta.js';
 import React,{useEffect,useRef,useState} from 'react';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {SunmiWoyou,withPrinter} from '../utils/sunmiPrinter';
@@ -6,7 +7,7 @@ import {printMemberMealTickets,prepareMealTemplate} from '../print/memberMealTic
 import Button from '../components/Button';
 
 const transport=registerPlugin('MealTransport');
-const journal='pdv-fichas-tentativa',deviceKey='pdv-fichas-codigo';
+const journal=chaveDaConta('pdv-fichas-tentativa'),deviceKey=chaveDaConta('pdv-fichas-codigo');
 function randomHex(length){
  return Array.from(crypto.getRandomValues(new Uint8Array(length)),v=>v.toString(16).padStart(2,'0')).join('');
 }
@@ -16,7 +17,7 @@ function getCode(){
  const code=randomHex(12);localStorage.setItem(deviceKey,code);return code;
 }
 export default function Fichas({visible,voltar}){
- const [manual,setManual]=useState(()=>localStorage.getItem('pdv-fichas-manual')==='sim');
+ const [manual,setManual]=useState(()=>localStorage.getItem(chaveDaConta('pdv-fichas-manual'))==='sim');
  const [code]=useState(getCode),[message,setMessage]=useState('Conectando à tesouraria…'),[busy,setBusy]=useState(false);
  const [lastResult,setLastResult]=useState(''),[connected,setConnected]=useState(false);
  const [showCode,setShowCode]=useState(false),[needsPairing,setNeedsPairing]=useState(false);
@@ -102,7 +103,7 @@ export default function Fichas({visible,voltar}){
    {(needsPairing||showCode)&&<div className="meal-code"><small>Informe na aba Sócios da tesouraria</small><strong>{code.match(/.{4}/g).join(" ")}</strong></div>}
   </section>
   <section className="meal-card"><div className="meal-overline">ÚLTIMA IMPRESSÃO</div><p className="meal-last" role="status">{lastResult||"Nenhum pedido nesta sessão."}</p></section>
-  <section className="meal-card"><div className="meal-overline">PREFERÊNCIAS</div><label className="meal-check"><input type="checkbox" disabled={busy} checked={manual} onChange={e=>{setManual(e.target.checked);localStorage.setItem("pdv-fichas-manual",e.target.checked?"sim":"não")}}/><span><b>Confirmar saída do papel</b><small>Quando esta tela estiver aberta, confirme as duas fichas manualmente.</small></span></label></section>
+  <section className="meal-card"><div className="meal-overline">PREFERÊNCIAS</div><label className="meal-check"><input type="checkbox" disabled={busy} checked={manual} onChange={e=>{setManual(e.target.checked);localStorage.setItem(chaveDaConta('pdv-fichas-manual'),e.target.checked?"sim":"não")}}/><span><b>Confirmar saída do papel</b><small>Quando esta tela estiver aberta, confirme as duas fichas manualmente.</small></span></label></section>
   <p className="meal-hint">A recepção de fichas continua em qualquer aba enquanto o PDV estiver aberto. O cabo USB pode ser usado como transporte quando o computador estiver conectado.</p>
   <Button variant="primary" disabled={busy} onClick={voltar}>Voltar ao PDV</Button>
  </main>;

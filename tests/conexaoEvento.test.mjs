@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {listarEventos,usarHttpAndroid,painelPDV} from '../hub/conexao.js';
+globalThis.localStorage={getItem:()=>JSON.stringify({sessao:'s'.repeat(64),conta:{id:'a'}})};
+const {listarEventos,usarHttpAndroid,painelPDV}=await import('../hub/conexao.js');
 test('listar, selecionar e conectar pelo Android sem enviar a senha na busca',async()=>{
  let chamadas=0;
  usarHttpAndroid({request:async({url,data})=>{
-  chamadas++;assert.equal(url,'https://copa-saturno-pdv.rifelatch.chatgpt.site/sunmi');
+  chamadas++;assert.equal(data.sessao,'s'.repeat(64));assert.equal(url,'https://copa-saturno-pdv.rifelatch.chatgpt.site/sunmi');
   if(data.acao==='lista'){
    assert.deepEqual(data.dados,{});
    return {status:200,data:[{id:'a',nome:'Baile'},{id:'b',nome:'Almoço'}]};

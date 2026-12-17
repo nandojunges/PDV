@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LS_KEYS as k} from '../src/storage/keys.js';
-import {conectarMaquina,acompanharPainel,agendarEnvio} from '../src/services/painelSync.js';
+
+
 test('venda, produto e devolução offline seguem juntos na reconexão, sem duplicar o saldo',async()=>{
  const dados=new Map(),posts=[];
  globalThis.window=new EventTarget();
  globalThis.document=new EventTarget();
  Object.defineProperty(globalThis,'localStorage',{value:{getItem:x=>dados.get(x),setItem:(x,y)=>dados.set(x,y)},configurable:true});
+ dados.set('copa_conta_v1',JSON.stringify({sessao:'s'.repeat(64),conta:{id:'a'}}));
+ const {conectarMaquina,acompanharPainel,agendarEnvio}=await import('../src/services/painelSync.js');
+ const {LS_KEYS:k}=await import('../src/storage/keys.js');
  const salvar=(x,y)=>localStorage.setItem(x,JSON.stringify(y));
  globalThis.fetch=async(url,o)=>{
   const {acao,dados}=JSON.parse(o.body);
