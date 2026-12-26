@@ -98,6 +98,38 @@ async function eventos(db,acao,d,conta){
   return {id,catalogo:await evento(db,id)};
 }
 
+// Only the reserved administrator with a valid panel session can operate support.
+// Terminal sessions are perpetual and must never receive this capability.
+async function permiteSuporte(db,conta,token){
+  if(conta.administrador!==true)return false;
+  const result=await db.query(`select 1 from pdv_privado.contas c
+    join pdv_privado.sessoes s on s.conta=c.id
+    where c.id=$1 and c.email=$2 and c.administrador and s.hash=$3
+    and isfinite(s.expira) and s.expira>now()`,[conta.id,'ferjunges@outlook.com',hash(token)]);
+  return result.rowCount===1;
+}
+
+async function suporte(db,ator,token,d){
+  if(!await permiteSuporte(db,ator,token))throw falha(403,'Suporte restrito ao administrador do painel.');
+  if(d.operacao==='contas'){
+    const {rows}=await db.query(`select id,nome,email from pdv_privado.contas
+      where id<>$1 and senha is not null and not administrador order by lower(nome),email`,[ator.id]);
+    return rows;
+  }
+  if(!['painel','publicar','editar','arquivar'].includes(d.operacao)||
+     typeof d.destino!=='string'||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(d.destino)||
+     !d.parametros||typeof d.parametros!=='object'||Array.isArray(d.parametros))
+    throw falha(400,'Operação de suporte inválida.');
+  const {rows:[destino]}=await db.query(`select id from pdv_privado.contas
+    where id=$1 and id<>$2 and senha is not null and not administrador`,[d.destino,ator.id]);
+  if(!destino)throw falha(404,'Conta indisponível para suporte.');
+  // Same ownership policies as the account's own panel. SET LOCAL expires at commit/rollback.
+  await db.query("select set_config('pdv.conta',$1,true)",[destino.id]);
+  const result=await eventos(db,d.operacao,d.parametros,destino);
+  if(d.operacao==='painel')result.destino=destino.id;
+  return result;
+}
+
 export async function processar(pool,acao,d,token,ip){
   const login=['entrar','cadastrar'].includes(acao);
   const saidaPendente=acao==='sair' && !token && /^[a-f0-9]{64}$/.test(d.reciboSaida||'');
@@ -110,7 +142,7 @@ export async function processar(pool,acao,d,token,ip){
     }
     if(acao==='conectar')await limitar(db,'evento',token,30);
     await db.query('begin');
-    let out;
+    let out,auditoria;
     if(login)out=await autenticar(db,acao,d);
     else if(saidaPendente){
       // This receipt only revokes one session. It cannot authorize a PDV request.
@@ -121,9 +153,17 @@ export async function processar(pool,acao,d,token,ip){
       if(acao==='sair'){
         await db.query('delete from pdv_privado.sessoes where hash=$1',[hash(token)]);
         out=true;
-      }else out=await eventos(db,acao,d,conta);
+      }else if(acao==='suporte'){
+        out=await suporte(db,conta,token,d);
+        auditoria={ator:conta.id,destino:d.operacao==='contas'?null:d.destino,operacao:d.operacao,
+          evento:d.operacao==='publicar'?out:d.operacao==='painel'?out.id:d.operacao==='contas'?null:d.parametros.id};
+      }else{
+        out=await eventos(db,acao,d,conta);
+        if(acao==='painel'&&conta.administrador)out.suporteDisponivel=await permiteSuporte(db,conta,token);
+      }
     }
     await db.query('commit');
+    if(auditoria)console.info('PDV suporte',JSON.stringify(auditoria));
     return out;
   }catch(e){await db.query('rollback');throw e}finally{db.release()}
 }
